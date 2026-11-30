@@ -1,0 +1,19 @@
+{
+  "name": "星河购票 · 星河体育场 3D 选座",
+  "short_name": "星河购票",
+  "description": "星河体育场 3D 选座、模拟购票、电子票与检票（虚构场馆，演示用途）",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07070a",
+  "theme_color": "#07070a",
+  "lang": "zh-CN",
+  "categories": ["sports", "entertainment"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

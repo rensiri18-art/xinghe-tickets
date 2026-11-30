@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07070a">
+<meta name="description" content="星河体育场 3D 选座购票（虚构场馆，模拟购票）">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="星河购票">
+<title>星河购票</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600;800&family=Noto+Serif+SC:wght@600;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 顶级球会的夜场贵宾厅：克制、金色细线、大量留黑
+   IDEA: 整座球场就是选座器，票面像烫金的实体门票
+   PICTURE: 全屏 3D 纯足球场：四层看台、VIP 包厢、球员通道、替补席、热身区
+   COLOUR and TYPE: 曜石黑 + 香槟金细线，七档票各有材质色；Noto Serif SC 标题，Bodoni Moda 数字
+   LAYOUT: 画布铺满；左上金色标题；底部票档与操作；弹层从底部升起 */
+:root{color-scheme:dark;--bg:#07070a;--panel:rgba(14,12,10,.84);--line:rgba(217,181,106,.24);--ink:#f6f1e7;--mute:#a9a08f;--gold:#d9b56a;
+--foil:linear-gradient(100deg,#8a6420,#f6e19c 28%,#c99a45 50%,#fff1bd 68%,#a9792d);--serif:"Noto Serif SC","Songti SC","STSong",serif;--bod:"Bodoni Moda","Didot",serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.num{font-family:var(--bod);font-weight:800;font-variant-numeric:lining-nums}
+.foil{background:var(--foil);-webkit-background-clip:text;background-clip:text;color:transparent}
+header{position:fixed;top:0;left:0;right:0;padding:max(14px,env(safe-area-inset-top)) 16px 34px;background:linear-gradient(#07070af0,#07070a00);pointer-events:none}
+h1{margin:0;font:900 24px/1.1 var(--serif);padding-right:150px}
+h1 small{display:block;font:600 11px/1.6 var(--serif);color:var(--gold);letter-spacing:.08em;margin-bottom:2px}
+.sub{margin:5px 0 0;color:var(--mute);font-size:12.5px;padding-right:150px}
+#topBtns{position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;display:flex;gap:6px;z-index:4}
+#views{position:fixed;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 54px);display:flex;flex-direction:column;gap:6px;z-index:4}
+.tb{min-height:44px;padding:0 13px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 13.5px/1 inherit;font-family:inherit;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tb .num{color:var(--gold);margin-left:4px;font-size:16px}
+.tb[aria-pressed=false]{color:var(--mute);border-color:#ffffff14}
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(820px,100%);padding:0 10px max(10px,env(safe-area-inset-bottom))}
+.panel{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:16px}
+#legend{display:flex;gap:6px;overflow-x:auto;padding:8px;scrollbar-width:none}
+#legend::-webkit-scrollbar{display:none}
+.chip{flex:1 0 auto;display:flex;align-items:center;gap:8px;min-height:50px;padding:5px 12px;border-radius:11px;border:1px solid transparent;background:#ffffff08;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.chip i{width:4px;height:30px;border-radius:2px;flex:none}
+.chip b{display:block;font-size:13px;font-weight:600;white-space:nowrap}
+.chip .num{font-size:16px;font-weight:600;white-space:nowrap}
+.chip small{display:block;color:var(--mute);font-size:11px;line-height:1.2;white-space:nowrap}
+.chip[aria-pressed=true]{border-color:var(--gold);background:#d9b56a1c}
+.chip.dim{opacity:.38}
+.chip.vipc{background:linear-gradient(135deg,#2a210f,#120e07);border-color:#d9b56a55}
+#acts{display:flex;gap:6px;margin-top:8px}
+button.b{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 14px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+button.b.pri{background:linear-gradient(135deg,#f3dc95,#c9973f 55%,#e9c977);color:#1a1205;border-color:transparent}
+button.b:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#card{margin-bottom:8px;padding:14px 16px;display:none;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}
+#card.on{display:grid}
+#card.vipcard{background:linear-gradient(135deg,rgba(42,32,14,.92),rgba(12,10,7,.92));border-color:#d9b56a88}
+#cPrice{font-size:44px;line-height:.95;grid-row:span 2}
+#cLoc{font-weight:700;font-size:15.5px}
+#cRC{color:var(--mute);font-size:13.5px}
+#cRC .num{font-size:22px;color:var(--ink);margin:0 2px}
+#cDesc{grid-column:1/-1;margin:4px 0 0;color:var(--mute);font-size:13px}
+#cBtns{grid-column:1/-1;display:flex;gap:6px;margin-top:6px}
+#cartBar{display:none;align-items:center;gap:10px;margin-bottom:8px;padding:8px 8px 8px 14px}
+#cartBar.on{display:flex}
+#cartBar .tot{flex:1;line-height:1.2}
+#cartBar .tot .num{font-size:24px}
+#cartBar small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cartBar .b{flex:none;padding:0 16px}
+.badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;vertical-align:2px}
+.badge.sold{background:#3a3833;color:#d8d2c4}.badge.mine{background:#5fe1ff;color:#03141a}.badge.cart{background:#fff;color:#0a0a0a}.badge.vip{background:var(--foil);color:#1a1205}
+#tip{position:fixed;pointer-events:none;padding:6px 10px;border-radius:9px;background:#0d0b09f2;border:1px solid var(--line);font-size:13px;white-space:nowrap;display:none;z-index:5}
+#tip b{font-size:15px;margin-left:6px}
+#toast{position:fixed;left:50%;top:max(74px,calc(env(safe-area-inset-top) + 60px));transform:translate(-50%,-10px);padding:10px 16px;border-radius:12px;background:linear-gradient(135deg,#f3dc95,#d2a650);color:#1a1205;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:30;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.modal{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;background:#000b;z-index:10}
+.modal.on{display:flex}
+.modal>.panel{width:min(560px,100%);max-height:90vh;overflow-y:auto;padding:20px 16px max(16px,env(safe-area-inset-bottom));border-radius:20px 20px 0 0;background:linear-gradient(#15120ef5,#0b0a08f8);border-top:1px solid #d9b56a66}
+.modal h2{margin:0 0 4px;font:900 20px/1.25 var(--serif)}
+.note{margin:0 0 14px;color:var(--mute);font-size:12.5px}
+.lab{margin:14px 0 6px;font-size:12px;color:var(--mute)}
+.row2{display:flex;gap:8px;margin-top:12px}
+.f{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+label{font-size:12px;color:var(--mute);display:block}
+select,input{width:100%;margin-top:4px;min-height:46px;font:16px inherit;font-family:inherit;color:var(--ink);background:#1a1712;border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.err{color:#ff8a8a}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#1a1712;color:var(--ink);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.seg button .num{font-size:15px}
+.seg button[aria-pressed=true]{border-color:var(--gold);background:#d9b56a26;color:#fff}
+.seg button:disabled{opacity:.3}
+.items{list-style:none;margin:0;padding:0;border-top:1px solid #ffffff14}
+.items li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14}
+.items li i{width:4px;height:30px;border-radius:2px;flex:none}
+.items li span{flex:1}
+.items li small{display:block;color:var(--mute);font-size:12px}
+.items li .num{font-size:19px;white-space:nowrap}
+.x{min-width:44px;min-height:44px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;border-radius:10px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 4px}
+.sum .num{font-size:32px}
+.pay{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pay button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:#1a1712;color:var(--ink);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.pay button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#timer{color:var(--gold);font-weight:700}
+table.pt{width:100%;border-collapse:collapse;font-size:13.5px}
+.pt th{font-weight:600;color:var(--mute);font-size:12px;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+.pt th:first-child,.pt td:first-child{text-align:left}
+.pt td{padding:9px 6px;border-bottom:1px solid #ffffff10;text-align:right;white-space:nowrap}
+.pt td:first-child{white-space:normal}
+.pt td i{display:inline-block;width:4px;height:14px;border-radius:2px;margin-right:7px;vertical-align:-2px}
+.pt .num{font-size:16px}
+.pt small{display:block;color:var(--mute);font-size:11px}
+.scroll{overflow-x:auto}
+/* tickets */
+.tickets{display:grid;gap:4px;margin-top:14px}
+.tkt{--stub:120px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--stub);border-radius:18px;overflow:hidden;color:var(--ink2);
+  background:var(--pat) right calc(var(--stub) - 30px) center/240px no-repeat,repeating-linear-gradient(115deg,#ffffff05 0 1px,transparent 1px 7px),linear-gradient(150deg,var(--t1),var(--t2));
+  -webkit-mask:radial-gradient(circle 11px at calc(100% - var(--stub)) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - var(--stub)) 100%,#0000 97%,#000) bottom/100% 51% no-repeat;
+  mask:radial-gradient(circle 11px at calc(100% - var(--stub)) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - var(--stub)) 100%,#0000 97%,#000) bottom/100% 51% no-repeat}
+.tkt .hl{position:absolute;inset:6px calc(var(--stub) + 6px) 6px 6px;border:1px solid var(--tline);border-radius:13px;pointer-events:none}
+.tkt .tf2{background:var(--tfoil);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tm{position:relative;padding:18px 14px 14px 18px}
+.th{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.brand{font:900 17px/1.15 var(--serif)}
+.brand small{display:block;font:600 10.5px/1.5 var(--serif);color:var(--tsub);letter-spacing:.06em}
+.lvtag{flex:none;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--tline);color:var(--tsub);white-space:nowrap}
+.ev{margin:10px 0 10px;font:600 13px/1.4 var(--serif);color:var(--tsub)}
+.ev b{color:var(--ink2);font-weight:900}
+.trs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.trs div{padding:6px 9px 5px;border-radius:10px;background:var(--tbox);border:1px solid var(--tline)}
+.trs small{display:block;font-size:10.5px;color:var(--tsub)}
+.trs b{display:block;font:800 31px/1.05 var(--bod)}
+.ti{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;margin:12px 0 0}
+.ti dt{font-size:10.5px;color:var(--tsub)}
+.ti dd{margin:0;font-size:13px;font-weight:600}
+.perk{margin-top:10px;padding:7px 10px;border-radius:9px;border:1px dashed var(--tline);font-size:12px;color:var(--tsub)}
+.tfoot{margin-top:10px;font-size:10.5px;color:var(--tsub);opacity:.85}
+.ts{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 10px;border-left:2px dashed var(--tline);background:#00000024}
+.ts svg{width:88px;height:88px;background:#fff;border-radius:8px;padding:5px}
+.tno{font:600 11.5px var(--bod);letter-spacing:.04em;text-align:center;color:var(--tsub)}
+.tstat{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid var(--tline);color:var(--tsub)}
+.tprice{font:800 20px var(--bod)}
+.tkt.used .ts svg{opacity:.28}
+.tkt.vip .wm{position:absolute;right:calc(var(--stub) + 14px);bottom:6px;font:800 92px/1 var(--bod);color:#d9b56a12;pointer-events:none}
+.tkt.vip::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 35%,rgba(255,232,160,.16) 48%,transparent 60%) 0 0/260% 100%;animation:sheen 5s ease-in-out infinite}
+@keyframes sheen{0%{background-position:120% 0}60%,100%{background-position:-60% 0}}
+.stamp{position:absolute;right:calc(var(--stub) + 12px);top:40%;transform:rotate(-12deg);border:3px double #3fd49a;color:#3fd49a;border-radius:10px;padding:3px 12px 4px;font:900 21px/1.15 var(--serif);text-align:center;background:#060a08a6}
+.stamp small{display:block;font:600 10.5px/1.3 -apple-system,sans-serif}
+.tact{display:flex;gap:6px;margin:6px 0 14px}
+.tact .b{min-height:42px}
+.ok{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--foil);color:#1a1205;font-size:28px;font-weight:900}
+/* gate */
+.scr{position:relative;margin-top:12px;min-height:214px;border-radius:16px;background:#040404;border:1px solid var(--line);display:grid;place-items:center;text-align:center;padding:16px;overflow:hidden}
+.scr .gname{position:absolute;top:10px;left:14px;font:800 15px var(--bod);color:var(--gold)}
+.frame{position:relative;width:132px;height:132px;margin:0 auto 10px;display:grid;place-items:center;--g:#d9b56a;background:linear-gradient(var(--g),var(--g)) 0 0/22px 2px,linear-gradient(var(--g),var(--g)) 0 0/2px 22px,linear-gradient(var(--g),var(--g)) 100% 0/22px 2px,linear-gradient(var(--g),var(--g)) 100% 0/2px 22px,linear-gradient(var(--g),var(--g)) 0 100%/22px 2px,linear-gradient(var(--g),var(--g)) 0 100%/2px 22px,linear-gradient(var(--g),var(--g)) 100% 100%/22px 2px,linear-gradient(var(--g),var(--g)) 100% 100%/2px 22px;background-repeat:no-repeat}
+.frame svg{width:104px;height:104px;background:#fff;border-radius:6px;padding:4px}
+.laser{position:absolute;left:8px;right:8px;top:8px;height:2px;background:#ffd77a;box-shadow:0 0 14px 2px #ffd77a;animation:scan .9s ease-in-out infinite alternate}
+@keyframes scan{to{top:calc(100% - 10px)}}
+.res i{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 10px;border-radius:50%;font-style:normal;font-size:32px;font-weight:900;color:#0a0a0a}
+.res.ok2 i{background:#3fd49a}.res.warn i{background:#ffd447}.res.bad i{background:#ff6b6b}
+.res h3{margin:0;font:900 21px var(--serif)}
+.res.ok2 h3{color:#3fd49a}.res.warn h3{color:#ffd447}.res.bad h3{color:#ff8a8a}
+.res p{margin:6px 0 0;color:#cfc7b6;font-size:14px}
+.res .row2{justify-content:center}.res .b{flex:0 1 auto;padding:0 16px}
+.glist{display:grid;gap:6px}
+.glist button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#1a1712;color:var(--ink);font:14px inherit;font-family:inherit;cursor:pointer;text-align:left}
+.glist button small{color:var(--mute);font-size:12px;white-space:nowrap}
+.glist button.u small{color:#7ff0c4}
+.gform{display:flex;gap:6px}.gform input{margin:0;flex:1}.gform .b{flex:none;padding:0 18px}
+.ord{padding:12px 0;border-bottom:1px solid #ffffff14}
+.ord .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ord .h .num{font-size:22px}
+.ord small{color:var(--mute);font-size:12px;display:block}
+.ord .row2 .b{min-height:40px}
+.empty{color:var(--mute);text-align:center;padding:30px 0}
+#loader{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:20;color:var(--mute);text-align:center;padding:20px}
+#loader .num{font-size:42px;display:block}
+#secCard{display:none;margin-bottom:8px;padding:14px 16px}
+#secCard.on{display:block}
+#secCard.vipcard{background:linear-gradient(135deg,rgba(42,32,14,.92),rgba(12,10,7,.92));border-color:#d9b56a88}
+.sh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.sTitle{font:900 19px/1.2 var(--serif)}
+.sTitle .num{font-size:28px;margin-right:6px}
+#sSub{color:var(--mute);font-size:12.5px;margin-top:2px}
+#sAvail{text-align:right;flex:none;line-height:1.1}
+#sAvail .num{font-size:24px;display:block}
+#sAvail small{color:var(--mute);font-size:11px}
+.bands{margin:10px 0 4px;display:grid;gap:4px}
+.band{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:#ffffff08;font-size:13px}
+.band i{width:4px;height:22px;border-radius:2px;flex:none}
+.band span{flex:1}
+.band .num{font-size:17px;white-space:nowrap}
+.band small{color:var(--mute);font-size:11.5px;white-space:nowrap}
+.sBtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sBtns .b{flex:1 1 120px}
+.stepper{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:0 2px;flex:none}
+.stepper button{width:40px;min-height:44px;border:0;background:none;color:var(--gold);font-size:22px;cursor:pointer;border-radius:10px}
+.stepper span{min-width:44px;text-align:center;font-size:14px}
+.stepper .num{font-size:19px}
+.mapbox{margin-top:10px;overflow:auto;max-height:56vh;border-radius:14px;border:1px solid var(--line);background:radial-gradient(circle at 50% 50%,#17130d,#070605)}
+.mapbox svg{display:block;width:max(100%,560px);height:auto}
+.mapbox path.sec{cursor:pointer;stroke:#07070a;stroke-width:.5;transition:opacity .15s}
+.mapbox path.sec:hover{opacity:.8}
+.mapbox path.sec.on{stroke:#fff6d8;stroke-width:1.6}
+.mapbox text{pointer-events:none;font:700 4.4px -apple-system,sans-serif;fill:#0a0806;text-anchor:middle;dominant-baseline:central}
+.mapbox text.st{font:900 9px var(--serif);fill:#d9b56a}
+#mInfo{margin:10px 0 0;min-height:44px;font-size:13.5px}
+#mInfo b{font:900 16px var(--serif)}
+#mInfo small{display:block;color:var(--mute);font-size:12px}
+details.more{margin-top:14px;border-top:1px solid #ffffff14;padding-top:10px}
+details.more summary{cursor:pointer;color:var(--gold);font-size:14px;min-height:36px;display:flex;align-items:center}
+#cScore{grid-column:1/-1;display:flex;gap:14px;margin-top:4px;font-size:12.5px;color:var(--mute)}
+#cScore div{flex:1;min-width:0}
+#cScore b{font:800 17px var(--bod);color:var(--ink);margin-left:4px}
+.bar{height:4px;border-radius:2px;background:#ffffff14;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:2px}
+#heatLeg{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(14px,env(safe-area-inset-top)) + 150px);display:none;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--mute);z-index:3;white-space:nowrap}
+#heatLeg.on{display:flex}
+#heatLeg i{width:120px;height:6px;border-radius:3px;background:linear-gradient(90deg,#d64545,#f2c14e,#39c27a)}
+input[type=range]{padding:0;min-height:44px;accent-color:#d9b56a;background:none;border:0}
+.pfv{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}
+.pfv .num{font-size:30px}
+.att{margin-top:6px;min-height:40px;font-size:15px}
+.mdinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 0}
+.mdinfo div{padding:8px 10px;border-radius:10px;background:#ffffff08;border:1px solid #ffffff10;font-size:12px;color:var(--mute)}
+.mdinfo b{display:block;color:var(--ink);font-size:13.5px}
+.tact{flex-wrap:wrap}
+.tact .b{flex:1 1 70px;font-size:13px;padding:0 8px}
+.tcd{font-size:10.5px;color:var(--tsub);text-align:center}
+.tcd b{font:800 12px var(--bod);color:var(--ink2)}
+.ring{position:relative;display:grid;place-items:center}
+.tvoid{width:88px;height:88px;display:grid;place-items:center;border-radius:8px;border:1px dashed var(--tline);color:var(--tsub);font-size:13px}
+.tkt.resold .trs,.tkt.resold .ti{opacity:.45}
+.holder{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:var(--tbox);font-size:10.5px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--ink);min-height:40px}
+.chk input{width:20px;min-height:20px;margin:0;accent-color:#d9b56a}
+.pol{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#ffffff08;font-size:12.5px;color:var(--mute)}
+.pol b{color:var(--ink)}
+#phase{position:fixed;inset:0;z-index:8;display:none;place-items:center;padding:20px;background:radial-gradient(circle at 50% 40%,rgba(20,15,8,.78),rgba(4,4,6,.93));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#phase.on{display:grid}
+.pc{width:min(460px,100%);text-align:center}
+.pc .pk{font:600 12px var(--serif);color:var(--gold);letter-spacing:.06em}
+.pc h2{margin:6px 0 2px;font:900 clamp(24px,7vw,34px)/1.15 var(--serif)}
+.pc .vs{color:var(--mute);font-size:14px}
+.pc .tagx{display:inline-block;margin-top:8px;padding:2px 10px;border-radius:999px;background:var(--foil);color:#1a1205;font-size:12px;font-weight:800}
+.cd{margin:22px auto 6px;font:800 clamp(40px,13vw,64px)/1 var(--bod);letter-spacing:.02em}
+.cd small{display:block;font:600 13px -apple-system,sans-serif;color:var(--mute);letter-spacing:0;margin-top:8px}
+.cdring{position:relative;width:min(240px,62vw);aspect-ratio:1;margin:20px auto 4px;display:grid;place-items:center}
+.cdring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.cdring .cd{margin:0}
+.pc .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:16px 0 0;text-align:left}
+.pc .meta div{padding:9px 11px;border-radius:11px;background:#ffffff08;border:1px solid #ffffff12;font-size:12px;color:var(--mute)}
+.pc .meta b{display:block;color:var(--ink);font-size:14px}
+.pc .row2 .b{flex:1}
+.queue{margin-top:10px;font-size:13px;color:#cfc7b6}
+.queue .num{color:var(--gold);font-size:18px}
+#phaseBar{pointer-events:auto;margin-top:8px;display:inline-flex;align-items:center;gap:8px;max-width:calc(100% - 140px);padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;cursor:pointer;color:var(--ink)}
+#phaseBar i{width:8px;height:8px;border-radius:50%;flex:none;background:#3fd49a;box-shadow:0 0 8px #3fd49a}
+#phaseBar.wait i{background:#ffd447;box-shadow:0 0 8px #ffd447}
+#phaseBar.stop i{background:#ff6b6b;box-shadow:0 0 8px #ff6b6b}
+#phaseBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#phaseBar .num{font-size:14px;color:var(--gold)}
+#soldBar{display:none;align-items:center;gap:10px;margin-bottom:8px;padding:10px 10px 10px 14px;background:linear-gradient(135deg,rgba(60,14,24,.92),rgba(18,6,9,.92));border-color:#e0506e66}
+#soldBar.on{display:flex}
+#soldBar div{flex:1;font-size:13px;line-height:1.35}
+#soldBar b{font:900 15px var(--serif)}
+#soldBar .b{flex:none;padding:0 16px}
+.sch{display:grid;gap:6px;margin-top:10px}
+.sch div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#ffffff07;border:1px solid #ffffff10}
+.sch div.cur{border-color:var(--gold);background:#d9b56a14}
+.sch .rd{font:800 20px var(--bod);color:var(--gold);text-align:center;line-height:1}
+.sch .rd small{display:block;font:600 10px -apple-system,sans-serif;color:var(--mute)}
+.sch b{font-size:14px}
+.sch small{display:block;color:var(--mute);font-size:12px}
+.sch .st{font-size:12px;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;margin-left:6px;background:var(--foil);color:#1a1205;vertical-align:1px}
+.tmnow{font:800 26px var(--bod);margin:6px 0 2px}
+.tmgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tmgrid .b{white-space:normal;line-height:1.25;font-size:13px;padding:6px 8px}
+.wl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.wl button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#1a1712;color:var(--ink);font:13px inherit;font-family:inherit;cursor:pointer;text-align:left}
+.wl button[aria-pressed=true]{border-color:var(--gold);background:#d9b56a22}
+.wl button:disabled{opacity:.4;cursor:default}
+.wl button .num{font-size:16px}
+.wl button small{color:var(--mute);font-size:11px}
+.wl i{display:inline-block;width:4px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.mg{font:900 15px var(--serif);margin:16px 0 4px;color:var(--gold)}
+#exitSeat{display:none}
+body.seat #exitSeat{display:block}
+body.seat .nseat{display:none}
+@media (min-width:900px){header{padding:22px 28px}h1{font-size:30px}}
+@media (max-width:420px){#acts{gap:4px}#acts .b{font-size:13px}.chip{padding:5px 9px}.tkt{--stub:100px}.ts svg{width:72px;height:72px}.trs b{font-size:26px}.tm{padding:16px 10px 12px 14px}.stamp{font-size:17px}#cPrice{font-size:36px}.tkt.vip .wm{font-size:64px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.laser{animation:none;top:50%}.tkt.vip::after{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<header>
+  <h1><small id="hMatch">STAR RIVER STADIUM</small><span class="foil">星河体育场</span></h1>
+  <p class="sub" id="hSub">100,000 座 · 纯足球场 · 虚构场馆，模拟购票</p>
+  <button id="phaseBar" type="button"><i></i><span id="pbText">加载中…</span></button>
+</header>
+<div id="topBtns"><button class="tb" id="bInstall" type="button" hidden>安装</button><button class="tb" id="bOrders" type="button">订单<span class="num" id="oCount">0</span></button><button class="tb" id="bGate" type="button">检票</button></div>
+<div id="views" class="nseat">
+  <button class="tb" id="bFac" type="button" aria-pressed="true">设施</button>
+  <button class="tb" id="bLabels" type="button" aria-pressed="true">区号</button>
+  <button class="tb" id="bRoof" type="button" aria-pressed="true">屋顶</button>
+  <button class="tb" id="bHeat" type="button" aria-pressed="false">性价比</button>
+  <button class="tb" id="bPf" type="button" aria-pressed="false">价格</button>
+  <button class="tb" id="bSched" type="button">赛程</button>
+  <button class="tb" id="bTm" type="button">时光机</button>
+</div>
+<div id="heatLeg">性价比 低<i></i>高 · 金色为 VIP</div>
+<div id="phase" role="dialog" aria-modal="true"><div class="pc" id="phaseCard"></div></div>
+<div id="tip"></div>
+<div id="toast" role="status"></div>
+<div id="dock">
+  <div class="panel" id="secCard" aria-live="polite">
+    <div class="sh"><div><div class="sTitle" id="sTitle"></div><div id="sSub"></div></div><div id="sAvail"></div></div>
+    <div class="bands" id="sBands"></div>
+    <div class="sBtns">
+      <div class="stepper"><button type="button" id="sMinus" aria-label="少一张">−</button><span><span class="num" id="sQty">2</span> 张</span><button type="button" id="sPlus" aria-label="多一张">+</button></div>
+      <button class="b pri" type="button" id="sBest">选本区最佳连座</button>
+      <button class="b" type="button" id="sView">坐进去看看</button>
+      <button class="b" type="button" id="sClose">关闭</button>
+    </div>
+  </div>
+  <div class="panel" id="card" aria-live="polite">
+    <div id="cPrice" class="num"></div>
+    <div id="cLoc"></div>
+    <div id="cRC"></div>
+    <div id="cScore"></div>
+    <p id="cDesc"></p>
+    <div id="cBtns">
+      <button class="b pri nseat" id="bCart" type="button">加入购物车</button>
+      <button class="b nseat" id="bSeatView" type="button">坐进去看看</button>
+      <button class="b" id="bClose" type="button">关闭</button>
+    </div>
+  </div>
+  <div class="panel" id="cartBar">
+    <div class="tot"><span class="num foil" id="cbTotal">¥0</span> · <span id="cbCount">0</span> 张<small id="cbList"></small></div>
+    <button class="b" id="cbClear" type="button">清空</button>
+    <button class="b pri" id="cbGo" type="button">去结算</button>
+  </div>
+  <div class="panel" id="soldBar"><div><b>本场门票已售罄</b><br><span id="sbText"></span></div><button class="b pri" type="button" id="sbGo">进入候补</button></div>
+  <div class="panel" id="legend" role="group" aria-label="按票档筛选"></div>
+  <div id="acts">
+    <button class="b pri" id="exitSeat" type="button">返回全景</button>
+    <button class="b pri nseat" id="bQuick" type="button">快速购票</button>
+    <button class="b nseat" id="bFind" type="button">选区导航</button>
+    <button class="b nseat" id="bPrices" type="button">票价表</button>
+    <button class="b nseat" id="bHome" type="button">全景</button>
+  </div>
+</div>
+
+<div id="find" class="modal">
+  <form class="panel" id="fForm">
+    <h2>选区导航</h2>
+    <p class="note" style="margin:0">俯视平面图，颜色是票档，灰色表示该区已售罄。点一个区再点「前往该区」。</p>
+    <div class="mapbox" id="mapBox"></div>
+    <div id="mInfo"></div>
+    <div class="row2"><button class="b" type="button" data-close>关闭</button><button class="b pri" type="button" id="mGo" disabled>前往该区</button></div>
+    <details class="more"><summary>按区、排、座精确查找</summary>
+    <div class="f" style="margin-top:8px">
+      <label>区<select id="fSec"></select></label>
+      <label>排<input id="fRow" type="number" inputmode="numeric" min="1" value="1"></label>
+      <label>座<input id="fSeat" type="number" inputmode="numeric" min="1" value="1"></label>
+    </div>
+    <p id="fHint" class="note" style="margin:10px 0 0;min-height:20px"></p>
+    <div class="row2"><button class="b pri" type="submit">定位到座位</button></div>
+    </details>
+  </form>
+</div>
+<div id="prices" class="modal">
+  <div class="panel">
+    <h2>票价表</h2>
+    <p class="note" id="pNote"></p>
+    <div class="scroll"><table class="pt" id="pTable"></table></div>
+    <p class="note" style="margin:12px 0 0">侧看台＝东、西看台；端看台＝南、北看台（球门后）。VIP 只在西看台贵宾层正中，没有端看台价。</p>
+    <div class="row2"><button class="b pri" type="button" data-close>知道了</button></div>
+  </div>
+</div>
+<div id="quick" class="modal">
+  <div class="panel">
+    <h2>快速购票</h2>
+    <p class="note">选好票档、看台和张数，自动挑最好的连座。每单限购 6 张。</p>
+    <div class="lab">票档</div><div class="seg" id="qLv"></div>
+    <div class="lab">看台</div><div class="seg" id="qSide"></div>
+    <div class="lab">张数</div><div class="seg" id="qQty"></div>
+    <div class="lab">优先</div><div class="seg" id="qMet"></div>
+    <p id="qHint" class="note" style="margin:12px 0 0"></p>
+    <div class="row2"><button class="b" type="button" data-close>取消</button><button class="b pri" type="button" id="qGo">帮我选最好的连座</button></div>
+  </div>
+</div>
+<div id="checkout" class="modal">
+  <form class="panel" id="coForm" novalidate>
+    <h2>确认订单</h2>
+    <p class="note">座位已为你锁定 <span id="timer">15:00</span> · 模拟购票，不会真实扣款 · 标价即最终价，无额外服务费</p>
+    <ul class="items" id="coItems"></ul>
+    <div class="sum"><span>合计 <span id="coN"></span> 张</span><span class="num foil" id="coTotal"></span></div>
+    <div class="lab">取票人</div>
+    <div class="f" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">
+      <label>取票人姓名<input id="coName" autocomplete="off" maxlength="20" placeholder="张三"></label>
+      <label>手机号<input id="coPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="11 位手机号"></label>
+    </div>
+    <div class="lab">支付方式（模拟）</div>
+    <div class="pay" id="coPay"><button type="button" aria-pressed="true">微信支付</button><button type="button" aria-pressed="false">支付宝</button><button type="button" aria-pressed="false">银行卡</button></div>
+    <p id="coErr" class="err" style="min-height:20px;margin:10px 0 0;font-size:13px"></p>
+    <div class="row2"><button class="b" type="button" data-close>返回选座</button><button class="b pri" type="submit" id="coPayBtn">模拟支付</button></div>
+  </form>
+</div>
+<div id="done" class="modal">
+  <div class="panel">
+    <div style="display:flex;gap:12px;align-items:center"><div class="ok" id="dOk">✓</div><h2 id="dTitle" style="margin:0">购票成功（模拟）</h2></div>
+    <p class="note" id="dMeta" style="margin-top:10px"></p>
+    <div class="mdinfo" id="mdInfo"></div>
+    <p class="note" style="margin:8px 0 0">票码每 15 秒自动刷新，截图或录屏无法入场。禁止携带玻璃瓶、烟花、自拍杆。场馆与赛事均为虚构。</p>
+    <div class="tickets" id="dTickets"></div>
+    <div class="row2"><button class="b" type="button" id="dOrders">我的订单</button><button class="b pri" type="button" data-close>完成</button></div>
+  </div>
+</div>
+<div id="orders" class="modal">
+  <div class="panel">
+    <h2>我的订单</h2>
+    <p class="note">订单只保存在这台设备的浏览器里。</p>
+    <div class="pol" id="oPolicy"></div>
+    <div id="oList"></div>
+    <div class="row2"><button class="b" type="button" id="oReset">重置演示数据</button><button class="b pri" type="button" data-close>关闭</button></div>
+  </div>
+</div>
+<div id="gate" class="modal">
+  <div class="panel">
+    <h2>检票口（模拟）</h2>
+    <p class="note">选好检票口，出示电子票或输入票号。演示环境，不连接真实闸机。</p>
+    <label>当前检票口<select id="gSel"></select></label>
+    <div class="scr" id="gScr" aria-live="polite"></div>
+    <div class="lab">出示我的电子票</div>
+    <label class="chk"><input type="checkbox" id="gShot">以截图方式出示（演示防截图：截图里的旧票码会被拒绝）</label>
+    <div class="glist" id="gList"></div>
+    <div class="lab">或手动输入票号</div>
+    <form class="gform" id="gForm"><input id="gNo" placeholder="例如 XH 2612 3456 78" autocomplete="off" autocapitalize="characters"><button class="b pri" type="submit">验票</button></form>
+    <div class="row2"><button class="b" type="button" data-close>关闭</button></div>
+  </div>
+</div>
+<div id="pf" class="modal">
+  <div class="panel">
+    <h2>价格筛选</h2>
+    <p class="note">超过上限的座位会变暗，可以和底部的票档筛选叠加使用。</p>
+    <div class="pfv"><span>最高价格</span><span class="num foil" id="pfVal"></span></div>
+    <input type="range" id="pfRange" min="0" step="1">
+    <p class="note" id="pfCount" style="margin:4px 0 0"></p>
+    <div class="row2"><button class="b" type="button" id="pfClear">不限价格</button><button class="b pri" type="button" id="pfApply">应用</button></div>
+  </div>
+</div>
+<div id="xfer" class="modal">
+  <form class="panel" id="xForm" novalidate>
+    <h2>转赠门票</h2>
+    <p class="note" id="xInfo"></p>
+    <div class="f" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">
+      <label>接收人姓名<input id="xName" autocomplete="off" maxlength="20"></label>
+      <label>接收人手机号<input id="xPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off"></label>
+    </div>
+    <p class="note" style="margin:10px 0 0">转赠后原票码立即作废，系统为接收人生成新的实名票码。</p>
+    <p id="xErr" class="err" style="min-height:20px;margin:6px 0 0;font-size:13px"></p>
+    <div class="row2"><button class="b" type="button" data-close>取消</button><button class="b pri" type="submit">确认转赠</button></div>
+  </form>
+</div>
+<div id="sched" class="modal">
+  <div class="panel">
+    <h2>2027 星河联赛 · 主场赛程</h2>
+    <p class="note" style="margin:0">每两周一个主场，周六 19:00 开球。第 1 场已开售，其余开赛前 10 天开售；焦点战票价上浮 50%。</p>
+    <div class="sch" id="schList"></div>
+    <div class="row2"><button class="b pri" type="button" data-close>关闭</button></div>
+  </div>
+</div>
+<div id="tm" class="modal">
+  <div class="panel">
+    <h2>时光机（演示用）</h2>
+    <p class="note" style="margin:0">模拟时间流逝，用来体验开售倒计时、余票减少、候补出票和自动切换下一场。只影响这台设备上的显示。</p>
+    <div class="tmnow" id="tmNow"></div><p class="note" id="tmMode"></p>
+    <div class="lab">快进到</div><div class="tmgrid" id="tmJumps"></div>
+    <div class="lab">时间流速</div><div class="seg" id="tmSpeed"></div>
+    <div class="row2"><button class="b" type="button" id="tmReal">回到现实时间</button><button class="b pri" type="button" data-close>完成</button></div>
+  </div>
+</div>
+<div id="wait" class="modal">
+  <form class="panel" id="wForm" novalidate>
+    <h2>候补购票</h2>
+    <p class="note" id="wNote"></p>
+    <div class="lab">选择候补票价（只能选已售罄的票档，不能自选座位）</div>
+    <div class="wl" id="wList"></div>
+    <div class="lab">张数</div><div class="seg" id="wQty"></div>
+    <div class="lab">取票人</div>
+    <div class="f" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">
+      <label>姓名<input id="wName" autocomplete="off" maxlength="20"></label>
+      <label>手机号<input id="wPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off"></label>
+    </div>
+    <div class="sum"><span id="wSum"></span><span class="num foil" id="wTotal"></span></div>
+    <p id="wErr" class="err" style="min-height:20px;margin:6px 0 0;font-size:13px"></p>
+    <div class="row2"><button class="b" type="button" data-close>取消</button><button class="b pri" type="submit" id="wPay">预付并加入候补（模拟）</button></div>
+  </form>
+</div>
+<div id="loader"><div><span class="num foil">100,000</span>正在布置球场…</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
+// shared layout generator: football-only bowl, 4 tiers, VIP boxes, exactly TARGET seats
+function makeLayout(o) {
+  const {NEXP, A0, B0, SW, AISLE, TARGET, R} = o;
+  const SAMP = 48;
+  const P = (A, B, t) => { const c = Math.cos(t), s = Math.sin(t); return [A * Math.sign(c) * Math.abs(c) ** (2 / NEXP), B * Math.sign(s) * Math.abs(s) ** (2 / NEXP)]; };
+  const mk = (secs, rows, d0, depth, y0, rise) => ({secs, rows, d0, depth, y0, rise, dE: d0 + (rows - 1) * depth, yE: y0 + (rows - 1) * rise});
+  const T0 = mk(32, R[0], 1.4, .85, 1.3, .40);
+  const T1 = mk(36, R[1], T0.dE - 1.5, .95, T0.yE + 5.0, .52);
+  const T2 = mk(40, R[2], T1.dE - 1.5, .85, T1.yE + 4.8, .60);
+  const T3 = mk(48, R[3], T2.dE - 1.5, .88, T2.yE + 4.8, .72);
+  const TIERS = [T0, T1, T2, T3];
+  const sections = [];
+  TIERS.forEach((T, ti) => {
+    // equal-arc-length sections along the tier's middle row
+    const dm = (T.d0 + T.dE) / 2, NS = 4096, ts = [], cs = [0];
+    let Lm = 0, pv = P(A0 + dm, B0 + dm, -Math.PI / 2); ts.push(-Math.PI / 2);
+    for (let i = 1; i <= NS; i++) { const t = -Math.PI / 2 + i / NS * Math.PI * 2, q = P(A0 + dm, B0 + dm, t); Lm += Math.hypot(q[0] - pv[0], q[1] - pv[1]); ts.push(t); cs.push(Lm); pv = q; }
+    const tAt = s => { s = ((s % Lm) + Lm) % Lm; let lo = 0, hi = NS; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cs[m] <= s) lo = m; else hi = m; } return ts[lo] + (ts[hi] - ts[lo]) * (s - cs[lo]) / (cs[hi] - cs[lo] || 1); };
+    const seg = Lm / T.secs;
+    for (let k = 0; k < T.secs; k++) {
+      const tc = tAt(k * seg), tw = Math.PI * 2;
+      let t0 = tAt(k * seg - seg / 2), t1 = tAt(k * seg + seg / 2);
+      if (t0 > tc) t0 -= tw; if (t1 < tc) t1 += tw;
+      const a = ((tc + Math.PI / 2) % tw + tw) % tw + Math.PI / 4 + 1e-6, q = Math.floor(a / (Math.PI / 2)) % 4;
+      const vip = false;
+      sections.push({tier: ti, k, no: (ti + 1) * 100 + k + 1, tc, t0, t1, q, side: q % 2 ? 0 : 1, vip, seats: 0, rows: []});
+    }
+  });
+  // VIP: three central west sections of tier 1
+  const west = sections.filter(S => S.tier === 1).sort((a, b) => Math.abs(Math.cos(a.tc) + 1) - Math.abs(Math.cos(b.tc) + 1)).slice(0, 3);
+  west.forEach(S => S.vip = true);
+  const rows = [];
+  sections.forEach((S, si) => {
+    const T = TIERS[S.tier];
+    const nRows = S.vip ? Math.floor(T.rows / 2) : T.rows, step = S.vip ? 2 : 1;
+    const sw = S.vip ? 1.05 : SW, aisle = S.vip ? 2.2 : AISLE;
+    for (let r = 0; r < nRows; r++) {
+      const pr = r * step, d = T.d0 + pr * T.depth, y = T.y0 + pr * T.rise, A = A0 + d, B = B0 + d;
+      let len = 0, prev = P(A, B, S.t0); const cum = [0];
+      for (let i = 1; i <= SAMP; i++) { const q = P(A, B, S.t0 + (S.t1 - S.t0) * i / SAMP); len += Math.hypot(q[0] - prev[0], q[1] - prev[1]); cum.push(len); prev = q; }
+      rows.push({si, row: r + 1, y, A, B, len, cum, sw, count: Math.max(0, Math.floor((len - aisle) / sw))});
+    }
+  });
+  let excess = rows.reduce((a, r) => a + r.count, 0) - TARGET;
+  for (let r = T3.rows; excess > 0 && r >= 1; r--) {
+    const cand = rows.filter(x => sections[x.si].tier === 3 && x.row === r);
+    for (let g = 0; g < 6 && excess > 0; g++) for (const c of cand) { if (excess <= 0) break; if (c.count > 4) { c.count--; excess--; } }
+  }
+  const total = rows.reduce((a, r) => a + r.count, 0);
+  return {P, TIERS, sections, rows, total, SAMP};
+}
+
+const $ = id => document.getElementById(id);
+const Color0 = THREE.Color;
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- price levels (modelled on Bernabéu zones) ----------
+const LV = [
+  {name: '至尊 VIP 包厢', short: 'VIP', es: 'Palco VIP / Gold', col: '#f0c35a', price: [7800, 7800], ref: [990, 990], desc: '西看台贵宾层正中的独立包厢：座宽 1.05 米、排距 1.9 米，正对中线，全场视野最好'},
+  {name: '贵宾看台', short: '贵宾', es: 'Tribuna', col: '#e0506e', price: [2150, 1790], ref: [275, 230], desc: '贵宾层，高度和距离都恰到好处'},
+  {name: '一层看台', short: '一层', es: 'Primer Anfiteatro', col: '#a184ff', price: [2080, 1720], ref: [265, 220], desc: '中层前 8 排，转播机位般的高度'},
+  {name: '下层看台', short: '下层', es: 'Grada Baja / Alta', col: '#ff9548', price: [1990, 1600], ref: [255, 205], desc: '离草坪最近，能听见球员呼喊'},
+  {name: '二层看台', short: '二层', es: 'Segundo Anfiteatro', col: '#38cdb6', price: [1830, 1480], ref: [235, 190], desc: '中层后排，完整看到两个球门'},
+  {name: '三层看台', short: '三层', es: 'Tercer Anfiteatro', col: '#4aa3ff', price: [1520, 1050], ref: [195, 135], desc: '上层前 12 排，坡度陡，全场一览无余'},
+  {name: '顶层看台', short: '顶层', es: 'Cuarto Anfiteatro', col: '#9aa7cf', price: [1170, 780], ref: [150, 100], desc: '上层后排，最高处的全景视角'}
+];
+const SIDE = ['侧看台', '端看台'];
+const TIERN = ['下层', '贵宾层', '中层', '上层'];
+const STAND = ['北看台', '东看台', '南看台', '西看台'];
+const lvOf = (S, row) => S.vip ? 0 : S.tier === 0 ? 3 : S.tier === 1 ? 1 : S.tier === 2 ? (row <= 8 ? 2 : 4) : (row <= 12 ? 5 : 6);
+
+// ---------- layout ----------
+const NEXP = 3.2, A0 = 44, B0 = 66.5;
+const LAY = makeLayout({NEXP, A0, B0, SW: .5, AISLE: 1.1, TARGET: 100000, R: [30, 10, 20, 29]});
+const {P, TIERS, sections, rows, SAMP} = LAY, TOTAL = LAY.total;
+const [T0, T1, T2, T3] = TIERS;
+sections.forEach(S => S.stand = STAND[S.q]);
+const pos = new Float32Array(TOTAL * 3), inw = new Float32Array(TOTAL * 2);
+const sSec = new Uint8Array(TOTAL), sRow = new Uint8Array(TOTAL), sNum = new Uint8Array(TOTAL), sLv = new Uint8Array(TOTAL);
+let k = 0;
+for (const R of rows) {
+  const S = sections[R.si], lv = lvOf(S, R.row);
+  S.rows[R.row - 1] = {start: k, count: R.count, lv}; S.seats += R.count;
+  const s0 = (R.len - R.count * R.sw) / 2 + R.sw / 2; let ci = 0;
+  for (let j = 0; j < R.count; j++) {
+    const s = s0 + j * R.sw;
+    while (ci < SAMP - 1 && R.cum[ci + 1] < s) ci++;
+    const f = (s - R.cum[ci]) / (R.cum[ci + 1] - R.cum[ci] || 1), t = S.t0 + (S.t1 - S.t0) * (ci + f) / SAMP;
+    const q = P(R.A, R.B, t), q1 = P(R.A, R.B, t + 1e-3), q0 = P(R.A, R.B, t - 1e-3);
+    let nx = q1[1] - q0[1], nz = -(q1[0] - q0[0]);
+    if (nx * q[0] + nz * q[1] > 0) { nx = -nx; nz = -nz; }
+    const nl = Math.hypot(nx, nz) || 1;
+    pos[k * 3] = q[0]; pos[k * 3 + 1] = R.y; pos[k * 3 + 2] = q[1];
+    inw[k * 2] = nx / nl; inw[k * 2 + 1] = nz / nl;
+    sSec[k] = R.si; sRow[k] = R.row; sNum[k] = j + 1; sLv[k] = lv; k++;
+  }
+}
+// ---------- season engine: virtual clock + home fixtures ----------
+const DAY = 864e5, HOUR = 36e5, MIN = 6e4;
+let tmBase = null, tmAnchor = 0, tmSpeed = 1;
+const now = () => tmBase === null ? Date.now() : tmBase + (Date.now() - tmAnchor) * tmSpeed;
+const TEAMS = ['东江雷霆', '北岭猎鹰', '南湾海鸥', '西山猎豹', '云港水手', '赤城烈焰', '星河城市', '青峰竞技', '金沙勇士', '铁城钢铁', '白帆联', '玉湖天鹅', '苍原狼', '雪原熊', '远洋舰队', '晨光', '凯旋', '红树林', '天穹星辰'];
+const HOT = {3: '争冠焦点战', 6: '星河德比', 12: '榜首对决', 18: '收官之战'};
+const R1 = Date.parse('2027-01-02T19:00:00+08:00');
+const MATCHES = [];
+for (let r = 1; r <= 37; r += 2) {
+  const n = MATCHES.length, ko = R1 + (r - 1) * 7 * DAY;
+  MATCHES.push({n: n + 1, round: r, ko, open: n === 0 ? Date.parse('2026-11-30T00:00:00+08:00') : ko - 10 * DAY, end: ko + 2 * HOUR,
+    opp: TEAMS[n], hot: !!HOT[n], tag: HOT[n] || (n === 0 ? '赛季揭幕战' : ''), mult: HOT[n] ? 1.5 : 1});
+}
+const WD = ['日', '一', '二', '三', '四', '五', '六'];
+const dstr = (t, withTime = true) => { const d = new Date(t + 8 * HOUR), p = x => String(x).padStart(2, '0'); return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 周${WD[d.getUTCDay()]}${withTime ? ` ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` : ''}`; };
+const fullStr = t => { const d = new Date(t + 8 * HOUR), p = x => String(x).padStart(2, '0'); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`; };
+const phaseOf = (m, t) => !m ? 'over' : t < m.open - 30 * MIN ? 'pre' : t < m.open ? 'count' : t < m.ko ? 'sale' : 'live';
+let curM = null;
+const pr = (lv, side, m = curM) => Math.round(LV[lv].price[side] * (m ? m.mult : 1) / 10) * 10;
+const priceOf = i => pr(sLv[i], sections[sSec[i]].side);
+const lvTotal = LV.map(() => 0); for (let i = 0; i < TOTAL; i++) lvTotal[sLv[i]]++;
+// view score (0-10) and value score vs. price (SeatGeek-style)
+const sView = new Float32Array(TOTAL), sVal = new Float32Array(TOTAL);
+{
+  let sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0;
+  for (let i = 0; i < TOTAL; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], hd = Math.hypot(x, z);
+    const side = Math.abs(x) / Math.hypot(x, z * .62), ds = Math.min(1, Math.max(0, 1 - (hd - 48) / 95));
+    const el = Math.atan2(y + 1.2, hd) * 180 / Math.PI, es = 1 - Math.min(1, Math.abs(el - 20) / 22);
+    const v = Math.min(10, 10 * (.42 * (.3 + .7 * side) + .33 * ds + .25 * es) + (sLv[i] === 0 ? .8 : 0));
+    sView[i] = v; if (sLv[i] === 0) continue;
+    const lp = Math.log(priceOf(i)); sx += lp; sy += v; sxx += lp * lp; sxy += lp * v; n++;
+  }
+  const b = (n * sxy - sx * sy) / (n * sxx - sx * sx), a0 = (sy - b * sx) / n; let ss = 0;
+  for (let i = 0; i < TOTAL; i++) if (sLv[i]) { const r = sView[i] - (a0 + b * Math.log(priceOf(i))); ss += r * r; }
+  const sd = Math.sqrt(ss / n) || 1;
+  for (let i = 0; i < TOTAL; i++) sVal[i] = sLv[i] ? Math.max(0, Math.min(10, 5 + (sView[i] - (a0 + b * Math.log(priceOf(i)))) * 2.2 / sd)) : 5;
+}
+$('hSub').textContent = `${fmt(TOTAL)} 座 · ${sections.length} 个区 · 虚构场馆，模拟购票`;
+
+// ---------- sales state (driven by the clock) ----------
+const state = new Uint8Array(TOTAL), qArr = new Float32Array(TOTAL);
+const hash = (a, b, c) => { let x = Math.imul(a * 73856093 ^ b * 19349663 ^ c * 83492791, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; return (x >>> 0) / 4294967296; };
+function soldFrac(m, t) {
+  if (!m || t < m.open) return 0;
+  if (m.hot) return Math.min(1, Math.pow((t - m.open) / (6 * MIN), .7));
+  const ld = m.ko - DAY, fin = .99 + (hash(m.n, 5, 9) - .5) * .006;
+  if (t >= ld) return Math.min(.997, fin + .004 * (t - ld) / DAY);
+  const tau = Math.max(0, Math.min(1, (t - m.open) / (ld - m.open)));
+  return Math.min(fin, .3 * Math.min(1, (t - m.open) / (30 * MIN)) + (fin - .3) * Math.pow(tau, .85));
+}
+const KEY = 'xh-stadium-demo-v3';
+const newNo = () => 'XH' + String(Math.floor(Math.random() * 1e5)).padStart(5, '0') + String(Math.floor(Math.random() * 1e5)).padStart(5, '0');
+let orders = [], waits = [];
+try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); orders = Array.isArray(d.orders) ? d.orders : []; waits = Array.isArray(d.waits) ? d.waits : []; } catch (e) { orders = []; waits = []; }
+orders = orders.filter(o => o && Array.isArray(o.seats) && Array.isArray(o.tickets) && o.tickets.length === o.seats.length && o.seats.every(i => Number.isInteger(i) && i >= 0 && i < TOTAL) && MATCHES[o.matchId - 1]);
+orders.forEach(o => o.tickets.forEach(t => { t.holder = typeof t.holder === 'string' && t.holder ? t.holder : String(o.name || ''); t.status = t.status || 'ok'; if (t.status === 'listed') { t.status = 'resold'; t.refund = 0; } }));
+waits = waits.filter(w => w && MATCHES[w.matchId - 1] && LV[w.lv]);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({orders, waits})); } catch (e) {} };
+
+// ---------- scene ----------
+const canvas = $('cv');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#07070a');
+scene.fog = new THREE.Fog('#07070a', 600, 1400);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 2000);
+const HOME = {p: new THREE.Vector3(150, 150, 190), t: new THREE.Vector3(0, 8, 0)};
+if (innerWidth < 600) HOME.p.set(190, 215, 255);
+camera.position.copy(HOME.p);
+const controls = new OrbitControls(camera, canvas);
+controls.target.copy(HOME.t);
+controls.enableDamping = true; controls.dampingFactor = .08;
+controls.maxPolarAngle = 1.52; controls.minDistance = 6; controls.maxDistance = 650;
+scene.add(new THREE.HemisphereLight('#fff1d6', '#17130e', 1.1));
+const sun = new THREE.DirectionalLight('#ffffff', 1.6); sun.position.set(70, 170, 50); scene.add(sun);
+const pickScene = new THREE.Scene();
+const blackMat = new THREE.MeshBasicMaterial({color: 0, side: THREE.DoubleSide});
+const lam = c => new THREE.MeshLambertMaterial({color: c});
+const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
+
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(900, 64), lam('#100e0c'));
+plaza.rotation.x = -Math.PI / 2; plaza.position.y = -0.05; scene.add(plaza);
+
+// pitch, run-off, technical areas, warm-up zones
+{
+  const PX = 8, W = 92 * PX, H = 137 * PX, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), cx = x => (x + 46) * PX, cy = z => (z + 68.5) * PX;
+  g.fillStyle = '#245d38'; g.fillRect(0, 0, W, H);
+  const band = 105 / 16;
+  for (let i = -4; i < 20; i++) { g.fillStyle = i % 2 ? '#2a6b40' : '#30784a'; g.fillRect(0, cy(-52.5 + i * band), W, band * PX); }
+  for (const sg of [-1, 1]) {
+    const z0 = sg < 0 ? -65 : 58.6;
+    g.fillStyle = 'rgba(10,40,24,.55)'; g.fillRect(cx(-22), cy(z0), 44 * PX, 6.4 * PX);
+    g.setLineDash([10, 8]); g.strokeStyle = 'rgba(217,181,106,.8)'; g.lineWidth = 2; g.strokeRect(cx(-22), cy(z0), 44 * PX, 6.4 * PX); g.setLineDash([]);
+    g.fillStyle = 'rgba(255,240,210,.55)'; g.font = `700 ${2.2 * PX}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('热身区  WARM-UP', cx(0), cy(z0 + 3.2));
+  }
+  g.strokeStyle = '#f7f6f0'; g.lineWidth = 2.2;
+  g.strokeRect(cx(-34), cy(-52.5), 68 * PX, 105 * PX);
+  g.beginPath(); g.moveTo(cx(-34), cy(0)); g.lineTo(cx(34), cy(0)); g.stroke();
+  g.beginPath(); g.arc(cx(0), cy(0), 9.15 * PX, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#f7f6f0'; g.beginPath(); g.arc(cx(0), cy(0), 2.5, 0, Math.PI * 2); g.fill();
+  const a = Math.asin(5.5 / 9.15);
+  for (const sg of [-1, 1]) {
+    const e = sg * 52.5;
+    g.strokeRect(cx(-20.16), sg < 0 ? cy(e) : cy(e - 16.5), 40.32 * PX, 16.5 * PX);
+    g.strokeRect(cx(-9.16), sg < 0 ? cy(e) : cy(e - 5.5), 18.32 * PX, 5.5 * PX);
+    g.beginPath(); g.arc(cx(0), cy(e - sg * 11), 9.15 * PX, sg < 0 ? a : Math.PI + a, sg < 0 ? Math.PI - a : 2 * Math.PI - a); g.stroke();
+    g.beginPath(); g.arc(cx(0), cy(e - sg * 11), 2.5, 0, Math.PI * 2); g.fill();
+    for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx(sx * 34), cy(e), PX, sx < 0 ? (sg < 0 ? 0 : -Math.PI / 2) : (sg < 0 ? Math.PI / 2 : Math.PI), sx < 0 ? (sg < 0 ? Math.PI / 2 : 0) : (sg < 0 ? Math.PI : Math.PI * 1.5)); g.stroke(); }
+  }
+  g.setLineDash([9, 7]); g.lineWidth = 2;
+  for (const sg of [-1, 1]) g.strokeRect(cx(-39.6), cy(sg < 0 ? -18.5 : 3.5), 4.6 * PX, 15 * PX);
+  g.setLineDash([]);
+  // star emblem in centre circle
+  g.strokeStyle = 'rgba(217,181,106,.55)'; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= 10; i++) { const r = (i % 2 ? 1.4 : 3.6) * PX, an = -Math.PI / 2 + i * Math.PI / 5; g[i ? 'lineTo' : 'moveTo'](cx(0) + r * Math.cos(an), cy(0) + r * Math.sin(an)); }
+  g.stroke();
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const pts = []; for (let i = 0; i < 260; i++) { const q = P(A0 + 1.4, B0 + 1.4, i / 260 * Math.PI * 2); pts.push(new THREE.Vector2(q[0], -q[1])); }
+  const geo = new THREE.ShapeGeometry(new THREE.Shape(pts)); geo.rotateX(-Math.PI / 2);
+  const pa = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pa.count; i++) uv.setXY(i, (pa.getX(i) + 46) / 92, 1 - (pa.getZ(i) + 68.5) / 137);
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({map: tex})));
+}
+// goals with nets
+{
+  const white = lam('#ffffff');
+  const nc = document.createElement('canvas'); nc.width = nc.height = 64; const ng = nc.getContext('2d');
+  ng.strokeStyle = 'rgba(255,255,255,.9)'; ng.lineWidth = 2; for (let i = 0; i <= 64; i += 16) { ng.beginPath(); ng.moveTo(i, 0); ng.lineTo(i, 64); ng.moveTo(0, i); ng.lineTo(64, i); ng.stroke(); }
+  const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+  const netM = (w, h) => { const t = nt.clone(); t.needsUpdate = true; t.repeat.set(w * 3, h * 3); return new THREE.MeshBasicMaterial({map: t, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false}); };
+  for (const sg of [-1, 1]) {
+    const z = sg * 52.5, zb = sg * 54.5;
+    for (const x of [-3.66, 3.66]) add(new THREE.CylinderGeometry(.06, .06, 2.44, 10), white, x, 1.22, z);
+    const bar = add(new THREE.CylinderGeometry(.06, .06, 7.44, 10), white, 0, 2.44, z); bar.rotation.z = Math.PI / 2;
+    add(new THREE.PlaneGeometry(7.32, 2.44), netM(7.32, 2.44), 0, 1.22, zb);
+    const top = add(new THREE.PlaneGeometry(7.32, 2), netM(7.32, 2), 0, 2.44, (z + zb) / 2); top.rotation.x = Math.PI / 2;
+    for (const x of [-3.66, 3.66]) add(new THREE.PlaneGeometry(2, 2.44), netM(2, 2.44), x, 1.22, (z + zb) / 2, Math.PI / 2);
+    for (const x of [-34, 34]) { add(new THREE.CylinderGeometry(.025, .025, 1.5, 6), white, x, .75, z); add(new THREE.PlaneGeometry(.45, .32), new THREE.MeshBasicMaterial({color: '#d9b56a', side: THREE.DoubleSide}), x + .23, 1.32, z); }
+  }
+}
+// LED advertising boards
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 48; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 48); gr.addColorStop(0, '#120e06'); gr.addColorStop(1, '#050403'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 48);
+  g.font = '800 26px serif'; g.textBaseline = 'middle'; g.fillStyle = '#e8c676';
+  g.fillText('星河体育场  ✦  STAR RIVER STADIUM  ✦  2026 星河杯  ✦', 12, 25);
+  const base = new THREE.CanvasTexture(c); base.colorSpace = THREE.SRGBColorSpace; base.wrapS = THREE.RepeatWrapping;
+  const board = (len, x, z, ry) => { const t = base.clone(); t.needsUpdate = true; t.repeat.set(len / 22, 1); add(new THREE.BoxGeometry(len, .9, .14), new THREE.MeshBasicMaterial({map: t}), x, .45, z, ry); };
+  board(112, 38.6, 0, -Math.PI / 2);
+  board(35, -38.6, -38.5, Math.PI / 2); board(35, -38.6, 38.5, Math.PI / 2);
+  board(60, 0, -57.6, 0); board(60, 0, 57.6, Math.PI);
+}
+// warm-up cones
+{
+  const cone = new THREE.ConeGeometry(.22, .5, 10), cm = lam('#ff8a2a');
+  for (const sg of [-1, 1]) for (let i = 0; i < 8; i++) add(cone, cm, -14 + i * 4, .25, sg * (i % 2 ? 60.4 : 63.2));
+}
+// dugouts, fourth official, player tunnel (west side)
+const facPos = {};
+{
+  const glass = new THREE.MeshLambertMaterial({color: '#e8f1ff', transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false});
+  const gold = lam('#c9a24f'), dark = lam('#1d1a16');
+  const seatG = mergeGeometries([new THREE.BoxGeometry(.5, .12, .5).translate(0, .45, 0), new THREE.BoxGeometry(.5, .7, .1).translate(0, .75, -.22)]);
+  for (const [zc, seatCol, name] of [[-11.5, '#f4efe4', 'home'], [11.5, '#2a2622', 'away']]) {
+    add(new THREE.BoxGeometry(3.6, .25, 14), dark, -41, .12, zc);
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 14, 32, 1, true, Math.PI, Math.PI), glass);
+    shell.rotation.x = Math.PI / 2; shell.position.set(-39, .2, zc); scene.add(shell);
+    for (const dz of [-7, 7]) { const rib = add(new THREE.TorusGeometry(2.2, .05, 6, 32, Math.PI), gold, -39, .2, zc + dz); rib.rotation.z = Math.PI / 2; }
+    const sm = lam(seatCol);
+    for (let r = 0; r < 2; r++) for (let j = 0; j < 12; j++) { const m = add(seatG, sm, -40.2 - r * .9, .25 + r * .3, zc - 6 + j * 1.08); m.rotation.y = Math.PI / 2; }
+    facPos[name] = [-40.5, 4.2, zc];
+  }
+  add(new THREE.BoxGeometry(1.4, .8, .7), dark, -37.2, .4, 3);
+  add(new THREE.BoxGeometry(.9, .5, .05), new THREE.MeshBasicMaterial({color: '#ffcf6a'}), -37.2, 1.05, 3, Math.PI / 2);
+  facPos.fourth = [-37.2, 2.6, 3];
+  const sx = -(A0 + .9), len = sx * -1 - 38.6;
+  const tun = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, len, 32, 1, true, 0, Math.PI), new THREE.MeshLambertMaterial({color: '#f3ead6', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false}));
+  tun.rotation.z = Math.PI / 2; tun.position.set(sx + len / 2, 0, 0); scene.add(tun);
+  for (let i = 0; i <= 4; i++) { const rib = add(new THREE.TorusGeometry(1.9, .06, 6, 32, Math.PI), gold, sx + len * i / 4, 0, 0); rib.rotation.y = Math.PI / 2; }
+  add(new THREE.BoxGeometry(len + 3, .04, 2.6), lam('#5c0f1d'), sx + (len + 3) / 2, .03, 0);
+  add(new THREE.BoxGeometry(.5, 2.3, 3.2), new THREE.MeshBasicMaterial({color: '#050403'}), sx - .1, 1.15, 0);
+  facPos.tunnel = [sx + 2, 4.6, 0];
+  facPos.wn = [0, 3.2, -61.8]; facPos.ws = [0, 3.2, 61.8];
+}
+
+// ---------- stands ----------
+const SEG = 520;
+function ring(profile, mat, occlude = true, t0 = 0, t1 = Math.PI * 2, seg = SEG) {
+  const np = profile.length, v = new Float32Array((seg + 1) * np * 3), idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = t0 + (t1 - t0) * i / seg;
+    for (let j = 0; j < np; j++) { const [d, y] = profile[j], q = P(A0 + d, B0 + d, t), o = (i * np + j) * 3; v[o] = q[0]; v[o + 1] = y; v[o + 2] = q[1]; }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np; idx.push(a, b, b + 1, a, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(v, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat); scene.add(m);
+  if (occlude) pickScene.add(new THREE.Mesh(geo, blackMat));
+  return m;
+}
+const concrete = new THREE.MeshLambertMaterial({color: '#34302b', side: THREE.DoubleSide});
+const under = (T, d) => T.y0 - 2.6 + (d - (T.d0 - .6)) * .35;
+ring([[0.9, 0], [0.9, 0.9], [T0.dE + .6, T0.yE - .3], [T0.dE + .6, under(T1, T0.dE + .6)]], concrete);
+ring([[T0.dE + .6, under(T1, T0.dE + .6)], [T1.d0 - .6, T1.y0 - 2.6], [T1.d0 - .6, T1.y0 - .3], [T1.dE + .6, T1.yE - .3], [T1.dE + .6, under(T2, T1.dE + .6)]], concrete);
+ring([[T1.dE + .6, under(T2, T1.dE + .6)], [T2.d0 - .6, T2.y0 - 2.6], [T2.d0 - .6, T2.y0 - .3], [T2.dE + .6, T2.yE - .3], [T2.dE + .6, under(T3, T2.dE + .6)]], concrete);
+ring([[T2.dE + .6, under(T3, T2.dE + .6)], [T3.d0 - .6, T3.y0 - 2.6], [T3.d0 - .6, T3.y0 - .3], [T3.dE + .6, T3.yE - .3], [T3.dE + .6, T3.yE + 3]], concrete);
+const goldLed = new THREE.MeshBasicMaterial({color: '#b8924a', side: THREE.DoubleSide});
+for (const T of [T1, T2, T3]) ring([[T.d0 - .65, T.y0 - 2.2], [T.d0 - .65, T.y0 - .9]], goldLed, false);
+ring([[0.85, 0.12], [0.85, 0.85]], new THREE.MeshBasicMaterial({color: '#2a2215', side: THREE.DoubleSide}), false);
+// VIP boxes: glass front, bright gold fascia, glowing lounge wall
+const vipSecs = sections.filter(S => S.vip), vt0 = Math.min(...vipSecs.map(S => S.t0)), vt1 = Math.max(...vipSecs.map(S => S.t1));
+ring([[T1.d0 - .75, T1.y0 - 2.35], [T1.d0 - .75, T1.y0 - .75]], new THREE.MeshBasicMaterial({color: '#ffd77a', side: THREE.DoubleSide}), false, vt0, vt1, 60);
+ring([[T1.d0 - .7, T1.y0 - .5], [T1.d0 - .7, T1.y0 + 1.1]], new THREE.MeshLambertMaterial({color: '#fff4d6', transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false}), false, vt0, vt1, 60);
+ring([[T1.dE + .55, T1.yE - .3], [T1.dE + .55, T1.yE + 2.6]], new THREE.MeshBasicMaterial({color: '#e7a948', side: THREE.DoubleSide}), false, vt0, vt1, 60);
+for (const S of vipSecs) for (const t of [S.t0, S.t1]) {
+  const a = P(A0 + T1.d0 - .7, B0 + T1.d0 - .7, t), b = P(A0 + T1.dE + .5, B0 + T1.dE + .5, t);
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), h = T1.yE - T1.y0 + 2.4;
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(L, h), new THREE.MeshLambertMaterial({color: '#fff1cf', transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false}));
+  wall.position.set((a[0] + b[0]) / 2, (T1.y0 + T1.yE) / 2 + .6, (a[1] + b[1]) / 2); wall.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); scene.add(wall);
+}
+const FD = T3.dE + 3, FH = T3.yE + 5;
+{
+  const n = 180, ang = .45, geo = new THREE.BoxGeometry(.8, FH / Math.cos(ang), .8);
+  const ribs = new THREE.InstancedMesh(geo, lam('#c8b48a'), n * 2), o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) for (const sg of [-1, 1]) {
+    const q = P(A0 + FD, B0 + FD, i / n * Math.PI * 2);
+    o.position.set(q[0], FH / 2, q[1]); o.rotation.set(0, 0, 0); o.lookAt(q[0] * 2, FH / 2, q[1] * 2); o.rotateZ(sg * ang); o.updateMatrix();
+    ribs.setMatrixAt(i * 2 + (sg > 0), o.matrix);
+  }
+  scene.add(ribs);
+}
+const roof = new THREE.Group();
+{
+  const r1 = ring([[FD + 1, FH + 1], [T3.dE - 30, FH + 5]], new THREE.MeshLambertMaterial({color: '#f3e7cc', transparent: true, opacity: .15, side: THREE.DoubleSide, depthWrite: false}), false);
+  const r2 = ring([[FD + 1, FH + 1.2], [FD + 1, FH - .6]], new THREE.MeshLambertMaterial({color: '#c8b48a', side: THREE.DoubleSide}), false);
+  const lp = []; for (let i = 0; i < 400; i++) { const q = P(A0 + T3.dE - 30, B0 + T3.dE - 30, i / 400 * Math.PI * 2); lp.push(q[0], FH + 4.6, q[1]); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+  roof.add(r1, r2, new THREE.Points(lg, new THREE.PointsMaterial({color: '#fff0c8', size: 1.4})));
+  scene.add(roof);
+}
+
+// ---------- seats ----------
+const seatGeo = mergeGeometries([new THREE.BoxGeometry(.46, .1, .42).translate(0, .42, .03), new THREE.BoxGeometry(.46, .52, .08).translate(0, .62, -.19)]);
+const seats = new THREE.InstancedMesh(seatGeo, lam('#ffffff'), TOTAL);
+seats.frustumCulled = false;
+const mArr = seats.instanceMatrix.array;
+for (let i = 0; i < TOTAL; i++) {
+  const th = Math.atan2(inw[i * 2], inw[i * 2 + 1]), c = Math.cos(th), s = Math.sin(th), o = i * 16;
+  const vx = sLv[i] === 0 ? 2 : 1, vy = sLv[i] === 0 ? 1.25 : 1, vz = sLv[i] === 0 ? 1.6 : 1;
+  mArr[o] = c * vx; mArr[o + 2] = -s * vx; mArr[o + 5] = vy; mArr[o + 8] = s * vz; mArr[o + 10] = c * vz;
+  mArr[o + 12] = pos[i * 3]; mArr[o + 13] = pos[i * 3 + 1]; mArr[o + 14] = pos[i * 3 + 2]; mArr[o + 15] = 1;
+}
+seats.instanceMatrix.needsUpdate = true;
+const colArr = new Float32Array(TOTAL * 3);
+seats.instanceColor = new THREE.InstancedBufferAttribute(colArr, 3);
+const LIN = LV.map(l => new THREE.Color(l.col));
+const DIM = new THREE.Color('#1b1916'), SOLD = new THREE.Color('#3b3833'), MINE = new THREE.Color('#5fe1ff'), CART = new THREE.Color('#ffffff');
+let filter = null, need = true, secFocus = null, heat = false, maxPrice = null;
+const LISTED = new Color0('#a58bff');
+const HEAT = [new Color0('#d64545'), new Color0('#f2c14e'), new Color0('#39c27a')], hc = new Color0(), VIPH = new Color0('#f0c35a');
+const heatCol = v => v < 5 ? hc.copy(HEAT[0]).lerp(HEAT[1], v / 5) : hc.copy(HEAT[1]).lerp(HEAT[2], (v - 5) / 5);
+const OUT = new THREE.Color('#15130f');
+const cart = [], cartSet = new Set();
+function paint() {
+  for (let i = 0; i < TOTAL; i++) {
+    const show = (filter === null || filter === sLv[i]) && (maxPrice === null || priceOf(i) <= maxPrice);
+    const c = cartSet.has(i) ? CART : secFocus !== null && sSec[i] !== secFocus ? OUT : !show ? DIM : state[i] === 2 ? MINE : state[i] === 3 ? LISTED : state[i] === 1 ? SOLD : heat ? (sLv[i] ? heatCol(sVal[i]) : VIPH) : LIN[sLv[i]];
+    colArr[i * 3] = c.r; colArr[i * 3 + 1] = c.g; colArr[i * 3 + 2] = c.b;
+  }
+  seats.instanceColor.needsUpdate = true; need = true;
+}
+scene.add(seats);
+const pickIds = new Float32Array(TOTAL); for (let i = 0; i < TOTAL; i++) pickIds[i] = i;
+const pickGeo = seatGeo.clone(); pickGeo.setAttribute('pickId', new THREE.InstancedBufferAttribute(pickIds, 1));
+const pickMesh = new THREE.InstancedMesh(pickGeo, new THREE.ShaderMaterial({
+  vertexShader: `attribute float pickId; varying vec3 vC;
+    void main(){ float id = pickId + 1.0;
+      vC = vec3(mod(id, 256.0), mod(floor(id / 256.0), 256.0), floor(id / 65536.0)) / 255.0;
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.0); }`
+}), TOTAL);
+pickMesh.instanceMatrix = seats.instanceMatrix; pickMesh.frustumCulled = false; pickScene.add(pickMesh);
+const rt = new THREE.WebGLRenderTarget(1, 1), px = new Uint8Array(4), clr = new THREE.Color();
+function pick(x, y) {
+  const r = canvas.getBoundingClientRect();
+  camera.setViewOffset(r.width, r.height, Math.floor(x - r.left), Math.floor(y - r.top), 1, 1);
+  renderer.getClearColor(clr); const ca = renderer.getClearAlpha();
+  renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(rt); renderer.render(pickScene, camera);
+  renderer.readRenderTargetPixels(rt, 0, 0, 1, 1, px);
+  renderer.setRenderTarget(null); renderer.setClearColor(clr, ca); camera.clearViewOffset();
+  return px[0] + px[1] * 256 + px[2] * 65536 - 1;
+}
+
+// labels
+function tag(text, col, w = 128, gold = false) {
+  const c = document.createElement('canvas'); c.width = w; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = gold ? 'rgba(30,22,8,.9)' : 'rgba(10,9,7,.8)';
+  if (g.roundRect) { g.beginPath(); g.roundRect(3, 8, w - 6, 48, 12); g.fill(); } else g.fillRect(3, 8, w - 6, 48);
+  g.strokeStyle = gold ? '#e8c676' : 'rgba(217,181,106,.35)'; g.lineWidth = 2; if (g.roundRect) { g.beginPath(); g.roundRect(3, 8, w - 6, 48, 12); g.stroke(); }
+  if (col) { g.fillStyle = col; g.fillRect(14, 22, 6, 20); }
+  g.fillStyle = gold ? '#f6dc94' : '#fff'; g.font = `700 ${text.length > 4 ? 26 : 34}px "Noto Serif SC",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2 + (col ? 6 : 0), 33);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Sprite(new THREE.SpriteMaterial({map: tx, fog: false}));
+}
+const LABEL0 = 200000, FAC0 = 300000;
+const idCol = id => { const v = id + 1; return new THREE.Color().setRGB((v & 255) / 255, ((v >> 8) & 255) / 255, ((v >> 16) & 255) / 255); };
+const pickLabels = new THREE.Group(), pickFac = new THREE.Group();
+pickScene.add(pickLabels, pickFac);
+const pickTwin = (sp, id, grp) => { const t = new THREE.Sprite(new THREE.SpriteMaterial({color: idCol(id), fog: false})); t.position.copy(sp.position); t.scale.copy(sp.scale); grp.add(t); };
+const labels = new THREE.Group();
+sections.forEach((S, si) => {
+  const T = TIERS[S.tier], sp = tag(S.vip ? 'VIP ' + S.no : String(S.no), S.vip ? null : LV[S.rows[0].lv].col, S.vip ? 192 : 128, S.vip);
+  const d = T.d0 + T.rows * T.depth * .5, q = P(A0 + d, B0 + d, S.tc);
+  sp.position.set(q[0], T.y0 + T.rows * T.rise * .5 + 3.2, q[1]);
+  const sc = [5, 5.6, 6.4, 7.6][S.tier] * (S.vip ? 1.3 : 1); sp.scale.set(sc * (S.vip ? 1.5 : 1), sc / 2, 1);
+  labels.add(sp); pickTwin(sp, LABEL0 + si, pickLabels);
+});
+scene.add(labels);
+const facLabels = new THREE.Group();
+const FAC = [
+  {name: '球员通道', key: 'tunnel', cam: [-27, 7, 15], look: [-42, 1, 0], txt: '球员通道：双方球员由此入场，VIP 可赛前参观'},
+  {name: '主队替补席', key: 'home', cam: [-24, 6, -24], look: [-40, 1, -11.5], txt: '主队替补席：两排共 24 座，前方虚线为技术区'},
+  {name: '客队替补席', key: 'away', cam: [-24, 6, 24], look: [-40, 1, 11.5], txt: '客队替补席：两排共 24 座，前方虚线为技术区'},
+  {name: '第四官员', key: 'fourth', cam: [-27, 5, 9], look: [-37, 1, 3], txt: '第四官员席：负责换人、补时显示'},
+  {name: '北侧热身区', key: 'wn', cam: [0, 15, -34], look: [0, 0, -62], txt: '北侧热身区：替补球员赛中在此热身'},
+  {name: '南侧热身区', key: 'ws', cam: [0, 15, 34], look: [0, 0, 62], txt: '南侧热身区：替补球员赛中在此热身'}
+];
+FAC.forEach((f, n) => {
+  const sp = tag(f.name, null, 256, true); sp.position.set(...facPos[f.key]); sp.scale.set(9, 2.25, 1); facLabels.add(sp); pickTwin(sp, FAC0 + n, pickFac);
+});
+scene.add(facLabels);
+
+// markers
+const selBox = new THREE.Mesh(new THREE.BoxGeometry(.66, 1, .62), new THREE.MeshBasicMaterial({color: '#ffffff'}));
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 40, 10, 1, true), new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .5, depthWrite: false}));
+const hovBox = new THREE.Mesh(new THREE.BoxGeometry(.7, 1.05, .66), new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .55}));
+selBox.visible = beam.visible = hovBox.visible = false;
+scene.add(selBox, beam, hovBox);
+const cartBeams = [...Array(6)].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 26, 8, 1, true), new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .75, depthWrite: false})); m.visible = false; scene.add(m); return m; });
+const placeOn = (m, i, dy) => { m.position.set(pos[i * 3], pos[i * 3 + 1] + dy, pos[i * 3 + 2]); m.rotation.y = Math.atan2(inw[i * 2], inw[i * 2 + 1]); const v = sLv[i] === 0 && m !== beam && !cartBeams.includes(m) ? 1.8 : 1; m.scale.set(v, 1, v); };
+
+// ---------- UI ----------
+const label = i => { const S = sections[sSec[i]]; return {S, L: LV[sLv[i]], loc: `${S.stand} · ${TIERN[S.tier]} · ${S.vip ? 'VIP ' : ''}${S.no}区`, short: `${S.no}区 ${sRow[i]}排 ${sNum[i]}座`}; };
+const priceTxt = (l, n) => n === 0 ? `¥${fmt(pr(0, 0))}` : `¥${fmt(pr(n, 0))} / ${fmt(pr(n, 1))}`;
+const avail = LV.map(() => 0);
+function countAvail() { avail.fill(0); for (let i = 0; i < TOTAL; i++) if (!state[i]) avail[sLv[i]]++; }
+function renderChips() {
+  countAvail();
+  $('legend').innerHTML = LV.map((l, n) => `<button class="chip${n === 0 ? ' vipc' : ''}${filter !== null && filter !== n ? ' dim' : ''}" type="button" data-l="${n}" aria-pressed="${filter === n}"><i style="background:${l.col}"></i><span><b>${l.name}</b><span class="num${n === 0 ? ' foil' : ''}">${priceTxt(l, n)}</span><small>余 ${fmt(avail[n])} / ${fmt(lvTotal[n])}</small></span></button>`).join('');
+}
+renderChips();
+$('legend').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const n = +b.dataset.l; filter = filter === n ? null : n; renderChips(); paint(); });
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+
+let sel = -1, seatMode = false, fly = null;
+function select(i, focus) {
+  if (secFocus !== null && sSec[i] !== secFocus) closeSection();
+  $('secCard').classList.remove('on');
+  sel = i; const {S, L, loc} = label(i), p = priceOf(i);
+  $('cPrice').textContent = '¥' + fmt(p);
+  $('cPrice').className = 'num' + (sLv[i] === 0 ? ' foil' : ''); $('cPrice').style.color = sLv[i] === 0 ? '' : L.col;
+  $('card').classList.toggle('vipcard', sLv[i] === 0);
+  $('cLoc').textContent = loc;
+  const st = cartSet.has(i) ? ['cart', '已在购物车'] : state[i] === 2 ? ['mine', '我的票'] : state[i] === 3 ? ['sold', '转售中'] : state[i] === 1 ? ['sold', '已售出'] : sLv[i] === 0 ? ['vip', 'VIP'] : null;
+  if (st) { const b = document.createElement('span'); b.className = 'badge ' + st[0]; b.textContent = st[1]; $('cLoc').appendChild(b); }
+  $('cRC').innerHTML = `<span class="num">${sRow[i]}</span>排<span class="num">${sNum[i]}</span>座　${L.name} · ${S.vip ? '包厢席' : SIDE[S.side]}`;
+  $('cDesc').textContent = L.desc;
+  const sc = (lab, v, col) => `<div>${lab}<b>${v.toFixed(1)}</b><span style="font-size:11px"> /10</span><div class="bar"><i style="width:${v * 10}%;background:${col}"></i></div></div>`;
+  $('cScore').innerHTML = sc('视野', sView[i], '#d9b56a') + (sLv[i] ? sc('性价比', sVal[i], '#' + heatCol(sVal[i]).getHexString()) : '<div>性价比<b style="font-size:14px">包厢专享</b><div class="bar"><i style="width:100%;background:#f0c35a"></i></div></div>');
+  const bc = $('bCart'); bc.disabled = !!state[i]; bc.textContent = state[i] === 2 ? '已购买' : state[i] === 3 ? '转售中' : state[i] ? '已售出' : cartSet.has(i) ? '移出购物车' : '加入购物车';
+  bc.classList.toggle('pri', !state[i] && !cartSet.has(i));
+  $('card').classList.add('on');
+  placeOn(selBox, i, .5); placeOn(beam, i, 20.6);
+  beam.material.color.set(L.col); selBox.visible = beam.visible = !seatMode;
+  if (focus) focusSeat(); need = true;
+}
+function clearSel() { sel = -1; $('card').classList.remove('on'); selBox.visible = beam.visible = false; need = true; }
+function flyTo(p, t, dur = 1200) { fly = {p0: camera.position.clone(), t0: controls.target.clone(), p1: p.clone(), t1: t.clone(), s: performance.now(), dur: reduce ? 1 : dur}; }
+function focusSeat() {
+  if (sel < 0) return;
+  const s = new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]);
+  flyTo(s.clone().add(new THREE.Vector3(inw[sel * 2] * 30, 16, inw[sel * 2 + 1] * 30)), s);
+}
+function enterSeat() {
+  if (sel < 0) return;
+  seatMode = true; document.body.classList.add('seat');
+  const eye = new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1] + 1.25, pos[sel * 3 + 2]);
+  const dir = new THREE.Vector3(0, 0, 0).sub(eye).normalize();
+  camera.near = .05; camera.updateProjectionMatrix();
+  controls.minDistance = .1; controls.enableZoom = false; controls.enablePan = false; controls.maxPolarAngle = Math.PI - .1;
+  selBox.visible = beam.visible = hovBox.visible = false; labels.visible = pickLabels.visible = false; cartBeams.forEach(b => b.visible = false);
+  closeSection(true); $('card').classList.remove('on');
+  flyTo(eye.clone().sub(dir.clone().multiplyScalar(.6)), eye, 1500);
+  fly.after = () => { controls.target.copy(eye.clone().add(dir.multiplyScalar(.6))); camera.position.copy(eye); };
+}
+function exitSeat() {
+  seatMode = false; document.body.classList.remove('seat');
+  camera.near = .5; camera.updateProjectionMatrix();
+  controls.minDistance = 6; controls.enableZoom = true; controls.enablePan = true; controls.maxPolarAngle = 1.52;
+  labels.visible = pickLabels.visible = $('bLabels').getAttribute('aria-pressed') === 'true';
+  if (sel >= 0) $('card').classList.add('on');
+  updateCart();
+  if (sel >= 0) { selBox.visible = beam.visible = true; focusSeat(); } else flyTo(HOME.p, HOME.t);
+}
+$('bSeatView').onclick = enterSeat; $('exitSeat').onclick = exitSeat; $('bClose').onclick = clearSel;
+$('bHome').onclick = () => flyTo(HOME.p, HOME.t);
+const toggle = (b, obj) => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); obj.visible = on; need = true; };
+$('bLabels').onclick = e => { toggle(e.currentTarget, labels); pickLabels.visible = labels.visible; };
+$('bRoof').onclick = e => toggle(e.currentTarget, roof);
+$('bHeat').onclick = e => { heat = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', heat); $('heatLeg').classList.toggle('on', heat); paint(); };
+const PRICE_STEPS = [...new Set(LV.flatMap(l => l.price))].sort((a, b) => a - b);
+const pfCount = p => { let n = 0; for (let i = 0; i < TOTAL; i++) if (!state[i] && priceOf(i) <= p) n++; return n; };
+$('pfRange').max = PRICE_STEPS.length - 1;
+const pfShow = () => { const p = PRICE_STEPS[+$('pfRange').value]; $('pfVal').textContent = '¥' + fmt(p); $('pfCount').textContent = `符合条件且有票：${fmt(pfCount(p))} 座`; };
+$('pfRange').addEventListener('input', pfShow);
+$('bPf').onclick = () => { $('pfRange').value = maxPrice === null ? PRICE_STEPS.length - 1 : PRICE_STEPS.indexOf(maxPrice); pfShow(); openModal($('pf')); };
+const setMax = p => { maxPrice = p; const b = $('bPf'); b.setAttribute('aria-pressed', p !== null); b.textContent = p === null ? '价格' : '≤¥' + fmt(p); paint(); };
+$('pfApply').onclick = () => { const p = PRICE_STEPS[+$('pfRange').value]; setMax(p === PRICE_STEPS[PRICE_STEPS.length - 1] ? null : p); closeModal($('pf')); };
+$('pfClear').onclick = () => { setMax(null); closeModal($('pf')); };
+$('bFac').onclick = e => { toggle(e.currentTarget, facLabels); pickFac.visible = facLabels.visible; };
+
+// modals
+const openModal = m => m.classList.add('on');
+function closeModal(m) { m.classList.remove('on'); if (m.id === 'checkout') stopTimer(); }
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(m); }));
+
+// price table
+$('pNote').textContent = '参照伯纳乌球场同类位置定价：皇马对本菲卡欧冠（2026 年 2 月）公开发售价，按 1 欧元约 7.8 元换算取整；VIP 参照伯纳乌 Gold 款待套餐 990 欧元起。';
+const renderPT = () => $('pTable').innerHTML = `<thead><tr><th>票档</th><th>侧看台</th><th>端看台</th><th>伯纳乌参考</th></tr></thead><tbody>` + LV.map((l, n) =>
+  `<tr><td><i style="background:${l.col}"></i>${l.name}<small>${l.es}</small></td><td><span class="num${n ? '' : ' foil'}">¥${fmt(pr(n, 0))}</span></td><td>${n ? `<span class="num">¥${fmt(pr(n, 1))}</span>` : '—'}</td><td>${n ? `€${l.ref[0]} / €${l.ref[1]}` : '€990 起'}</td></tr>`).join('') + '</tbody>';
+$('bPrices').onclick = () => { renderPT(); $('pNote').textContent = '参照伯纳乌球场同类位置定价：皇马对本菲卡欧冠（2026 年 2 月）公开发售价，按 1 欧元约 7.8 元换算取整；VIP 参照伯纳乌 Gold 款待套餐 990 欧元起。' + (curM && curM.hot ? `本场是${curM.tag}，票价上浮 50%。` : ''); openModal($('prices')); };
+
+// find
+$('fSec').innerHTML = TIERS.map((T, ti) => `<optgroup label="${TIERN[ti]}">` + sections.map((S, si) => S.tier === ti ? `<option value="${si}">${S.vip ? 'VIP ' : ''}${S.no}区 · ${S.stand}</option>` : '').join('') + '</optgroup>').join('');
+function hint(err) {
+  const S = sections[+$('fSec').value], r = +$('fRow').value, row = S.rows[r - 1];
+  $('fRow').max = S.rows.length; if (row) $('fSeat').max = row.count;
+  $('fHint').className = 'note' + (err ? ' err' : '');
+  $('fHint').textContent = err || (row ? `${S.no}区共 ${S.rows.length} 排，第 ${r} 排 ${row.count} 座 · ${LV[row.lv].name} ¥${fmt(pr(row.lv, S.side))}` : `${S.no}区共 ${S.rows.length} 排`);
+}
+['fSec', 'fRow', 'fSeat'].forEach(id => $(id).addEventListener('input', () => hint()));
+// ---------- section focus + navigation map ----------
+let secGlow = null, sQty = 2, mapSel = -1;
+const secAvail = si => { const S = sections[si]; let n = 0; for (const r of S.rows) for (let j = 0; j < r.count; j++) if (!state[r.start + j]) n++; return n; };
+function bandsOf(S) {
+  const out = [];
+  S.rows.forEach((r, n) => { const last = out[out.length - 1]; if (last && last.lv === r.lv) last.to = n + 1; else out.push({lv: r.lv, from: n + 1, to: n + 1}); });
+  return out;
+}
+const physRow = (S, row) => S.vip ? (row - 1) * 2 : row - 1;
+function showSection(si, flyCam = true) {
+  const S = sections[si], T = TIERS[S.tier];
+  clearSel(); closeSection(true);
+  secFocus = si; paint();
+  const prL = physRow(S, S.rows.length), dIn = T.d0 - .45, dOut = T.d0 + prL * T.depth + .45;
+  secGlow = ring([[dIn, T.y0 + .15], [dOut, T.y0 + prL * T.rise + .15]], new THREE.MeshBasicMaterial({color: '#ffd77a', transparent: true, opacity: .22, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false}), false, S.t0, S.t1, 40);
+  const mid = S.rows[Math.floor(S.rows.length / 2)], ci = mid.start + Math.floor(mid.count / 2);
+  if (flyCam) {
+    const c = new THREE.Vector3(pos[ci * 3], pos[ci * 3 + 1], pos[ci * 3 + 2]), dist = 34 + S.tier * 8;
+    flyTo(c.clone().add(new THREE.Vector3(inw[ci * 2] * dist, 14 + S.tier * 4, inw[ci * 2 + 1] * dist)), c);
+  }
+  const av = secAvail(si);
+  $('sTitle').innerHTML = `<span class="num${S.vip ? ' foil' : ''}">${S.no}</span>区${S.vip ? ' · VIP 包厢' : ''}`;
+  $('sSub').textContent = `${S.stand} · ${TIERN[S.tier]} · ${S.vip ? '包厢席' : SIDE[S.side]} · ${S.rows.length} 排 ${fmt(S.seats)} 座`;
+  $('sAvail').innerHTML = `<span class="num" style="color:${av ? 'var(--gold)' : 'var(--mute)'}">${fmt(av)}</span><small>${av ? '剩余座位' : '已售罄'}</small>`;
+  $('sBands').innerHTML = bandsOf(S).map(b => { const L = LV[b.lv]; return `<div class="band"><i style="background:${L.col}"></i><span>${b.from === b.to ? b.from : b.from + '–' + b.to} 排 · ${L.name}</span><span class="num${b.lv ? '' : ' foil'}" style="flex:none">¥${fmt(pr(b.lv, S.side))}</span></div>`; }).join('');
+  $('secCard').classList.toggle('vipcard', !!S.vip);
+  $('sQty').textContent = sQty; $('sBest').disabled = !av;
+  $('secCard').classList.add('on');
+  need = true;
+}
+function closeSection(keepCard) {
+  if (secGlow) { scene.remove(secGlow); secGlow.geometry.dispose(); secGlow = null; }
+  if (secFocus !== null) { secFocus = null; paint(); }
+  if (!keepCard) $('secCard').classList.remove('on');
+}
+$('sMinus').onclick = () => { sQty = Math.max(1, sQty - 1); $('sQty').textContent = sQty; };
+$('sPlus').onclick = () => { sQty = Math.min(LIMIT, sQty + 1); $('sQty').textContent = sQty; };
+$('sClose').onclick = () => closeSection();
+$('sBest').onclick = () => {
+  if (secFocus === null || !canBuy()) return;
+  const si = secFocus, got = findBest(null, null, sQty, 0, si);
+  if (!got) return toast(`本区已经没有 ${sQty} 个连座了，试试少选几张`);
+  clearCart(); got.forEach(addCart); select(got[0], true); refresh();
+  toast(`已选好：${sections[si].no}区 ${sRow[got[0]]}排 ${range(got)}`);
+};
+$('sView').onclick = () => {
+  if (secFocus === null) return;
+  const S = sections[secFocus], mid = S.rows[Math.floor(S.rows.length / 2)];
+  select(mid.start + Math.floor(mid.count / 2)); enterSeat();
+};
+function goFacility(n) {
+  const f = FAC[n]; closeSection(); clearSel();
+  flyTo(new THREE.Vector3(...f.cam), new THREE.Vector3(...f.look), 1300); toast(f.txt);
+}
+// map
+function buildMap() {
+  const ext = [A0 + T3.dE + 4, B0 + T3.dE + 4];
+  let svg = `<svg viewBox="${-ext[0]} ${-ext[1]} ${ext[0] * 2} ${ext[1] * 2}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="看台平面图">`;
+  svg += `<rect x="-34" y="-52.5" width="68" height="105" fill="#2a6b40" stroke="#f7f6f0" stroke-width=".4"/><line x1="-34" y1="0" x2="34" y2="0" stroke="#f7f6f0" stroke-width=".4"/><circle r="9.15" fill="none" stroke="#f7f6f0" stroke-width=".4"/>`;
+  svg += `<rect x="-41.5" y="-1.8" width="4" height="3.6" fill="#5c0f1d"/><rect x="-42" y="-18.5" width="2.5" height="14" fill="#e8f1ff55"/><rect x="-42" y="4.5" width="2.5" height="14" fill="#e8f1ff55"/>`;
+  svg += `<rect x="-22" y="-65" width="44" height="6.4" fill="none" stroke="#d9b56a" stroke-width=".4" stroke-dasharray="1.5 1"/><rect x="-22" y="58.6" width="44" height="6.4" fill="none" stroke="#d9b56a" stroke-width=".4" stroke-dasharray="1.5 1"/>`;
+  const texts = [];
+  sections.forEach((S, si) => {
+    const T = TIERS[S.tier], av = secAvail(si);
+    bandsOf(S).forEach(b => {
+      const dIn = T.d0 + physRow(S, b.from) * T.depth - .42, dOut = T.d0 + physRow(S, b.to) * T.depth + .42, pts = [];
+      for (let i = 0; i <= 8; i++) { const q = P(A0 + dIn, B0 + dIn, S.t0 + (S.t1 - S.t0) * i / 8); pts.push(q); }
+      for (let i = 8; i >= 0; i--) { const q = P(A0 + dOut, B0 + dOut, S.t0 + (S.t1 - S.t0) * i / 8); pts.push(q); }
+      svg += `<path class="sec" data-si="${si}" fill="${av ? LV[b.lv].col : '#3b3833'}" d="M${pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')}Z"/>`;
+    });
+    const dm = T.d0 + physRow(S, S.rows.length) * T.depth / 2, q = P(A0 + dm, B0 + dm, S.tc);
+    texts.push(`<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}">${S.no}</text>`);
+  });
+  svg += texts.join('');
+  const R = B0 + T3.dE + 1.5, Rx = A0 + T3.dE + 1.5;
+  svg += `<text class="st" x="0" y="${-R}">北</text><text class="st" x="0" y="${R}">南</text><text class="st" x="${Rx}" y="0">东</text><text class="st" x="${-Rx}" y="0">西</text></svg>`;
+  $('mapBox').innerHTML = svg;
+}
+function mapPick(si) {
+  mapSel = si; const S = sections[si], av = secAvail(si);
+  $('mapBox').querySelectorAll('path.sec').forEach(p => p.classList.toggle('on', +p.dataset.si === si));
+  const bands = bandsOf(S).map(b => `${LV[b.lv].short} ¥${fmt(pr(b.lv, S.side))}`).join(' · ');
+  $('mInfo').innerHTML = `<b>${S.vip ? 'VIP ' : ''}${S.no}区</b>　${S.stand} · ${TIERN[S.tier]}<small>${bands} · ${av ? '余 ' + fmt(av) + ' 座' : '已售罄'}</small>`;
+  $('mGo').disabled = false; $('fSec').value = si; hint();
+}
+$('mapBox').addEventListener('click', e => { const p = e.target.closest('path.sec'); if (p) mapPick(+p.dataset.si); });
+$('mGo').onclick = () => { if (mapSel < 0) return; closeModal($('find')); showSection(mapSel); };
+$('bFind').onclick = () => {
+  buildMap(); openModal($('find'));
+  const si = sel >= 0 ? sSec[sel] : secFocus;
+  if (si !== null && si >= 0) { mapPick(si); if (sel >= 0) { $('fRow').value = sRow[sel]; $('fSeat').value = sNum[sel]; } hint(); }
+  else { mapSel = -1; $('mGo').disabled = true; $('mInfo').innerHTML = '<small>点平面图上的任意一个区</small>'; hint(); }
+  const mb = $('mapBox'); mb.scrollLeft = (mb.scrollWidth - mb.clientWidth) / 2; mb.scrollTop = (mb.scrollHeight - mb.clientHeight) / 2;
+};
+$('fForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const S = sections[+$('fSec').value], r = +$('fRow').value, n = +$('fSeat').value, row = S.rows[r - 1];
+  if (!row) return hint(`${S.no}区只有 1–${S.rows.length} 排`);
+  if (!(n >= 1 && n <= row.count)) return hint(`第 ${r} 排只有 1–${row.count} 座`);
+  closeModal($('find')); select(row.start + n - 1, true);
+});
+
+// pointer
+let down = null, lastHover = -2, hoverT = 0;
+const tip = $('tip');
+canvas.addEventListener('pointerdown', e => { down = {x: e.clientX, y: e.clientY}; tip.style.display = 'none'; });
+canvas.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
+  down = null; if (seatMode) return;
+  const id = pick(e.clientX, e.clientY);
+  if (id >= FAC0 && id < FAC0 + FAC.length) return goFacility(id - FAC0);
+  if (id >= LABEL0 && id < LABEL0 + sections.length) return showSection(id - LABEL0);
+  if (id >= 0 && id < TOTAL) select(id); else { clearSel(); closeSection(); }
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || e.buttons || seatMode) return;
+  const now = performance.now(); if (now - hoverT < 70) return; hoverT = now;
+  const id = pick(e.clientX, e.clientY);
+  canvas.style.cursor = id >= LABEL0 ? 'pointer' : '';
+  if (id >= LABEL0) {
+    const isFac = id >= FAC0, nm = isFac ? FAC[id - FAC0].name : (sections[id - LABEL0].vip ? 'VIP ' : '') + sections[id - LABEL0].no + '区';
+    tip.textContent = `点击前往 ${nm}`; tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+    if (hovBox.visible) { hovBox.visible = false; need = true; }
+  } else if (id >= 0 && id < TOTAL) {
+    const {L, short} = label(id);
+    tip.innerHTML = `${short} · ${L.short}<b class="num" style="color:${L.col}">¥${fmt(priceOf(id))}</b>${state[id] === 2 ? ' · 我的票' : state[id] === 3 ? ' · 转售中' : state[id] ? ' · 已售' : cartSet.has(id) ? ' · 购物车' : ` · 视野 ${sView[id].toFixed(1)}`}`;
+    tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+    if (id !== lastHover) { placeOn(hovBox, id, .5); hovBox.material.color.set(L.col); hovBox.visible = true; need = true; }
+  } else { tip.style.display = 'none'; if (hovBox.visible) { hovBox.visible = false; need = true; } }
+  lastHover = id;
+});
+canvas.addEventListener('pointerleave', () => { tip.style.display = 'none'; hovBox.visible = false; need = true; });
+controls.addEventListener('change', () => need = true);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); need = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape') { const m = document.querySelector('.modal.on'); if (m) closeModal(m); else if (seatMode) exitSeat(); else clearSel(); } });
+
+// ---------- cart ----------
+const LIMIT = 6, PAYS = ['微信支付', '支付宝', '银行卡'];
+const range = arr => { const s = arr.map(i => sNum[i]).sort((a, b) => a - b); return s.length > 1 && s[s.length - 1] - s[0] === s.length - 1 ? `${s[0]}–${s[s.length - 1]}座` : s.join('、') + '座'; };
+const cartTotal = () => cart.reduce((a, i) => a + priceOf(i), 0);
+function updateCart() {
+  $('cartBar').classList.toggle('on', cart.length > 0);
+  $('cbTotal').textContent = '¥' + fmt(cartTotal()); $('cbCount').textContent = cart.length;
+  const lk = Math.max(0, cartLockEnd - Date.now());
+  $('cbList').textContent = (cart.length ? `锁座 ${String(Math.floor(lk / MIN)).padStart(2, '0')}:${String(Math.floor(lk / 1000) % 60).padStart(2, '0')} · ` : '') + cart.map(i => label(i).short).join('、');
+  cartBeams.forEach((b, n) => { const i = cart[n]; b.visible = i !== undefined && !seatMode; if (i !== undefined) placeOn(b, i, 13.6); });
+  need = true;
+}
+let cartLockEnd = 0;
+const canBuy = (quiet) => { const ok = curM && phaseOf(curM, now()) === 'sale'; if (!ok && !quiet) toast(!curM ? '本赛季已结束' : phaseOf(curM, now()) === 'live' ? '比赛已开始，停止售票' : '还未到售票时间'); return ok; };
+function addCart(i) {
+  if (!canBuy()) return false;
+  if (state[i] || cartSet.has(i)) return false;
+  if (!cart.length) cartLockEnd = Date.now() + 15 * MIN;
+  if (cart.length >= LIMIT) { toast(`每单限购 ${LIMIT} 张`); return false; }
+  cart.push(i); cartSet.add(i); return true;
+}
+function removeCart(i) { const n = cart.indexOf(i); if (n >= 0) cart.splice(n, 1); cartSet.delete(i); }
+function clearCart() { cart.length = 0; cartSet.clear(); }
+function refresh() { paint(); updateCart(); renderChips(); if (sel >= 0) select(sel); }
+$('bCart').onclick = () => {
+  if (sel < 0) return;
+  if (cartSet.has(sel)) { removeCart(sel); toast('已移出购物车'); }
+  else if (addCart(sel)) toast(`已加入购物车 · 共 ${cart.length} 张`);
+  refresh();
+};
+$('cbClear').onclick = () => { clearCart(); refresh(); toast('购物车已清空'); };
+
+// quick pick
+let qLv = 1, qSide = 0, qQty = 2, qMet = 0;
+function renderQuick() {
+  countAvail();
+  $('qLv').innerHTML = LV.map((l, n) => `<button type="button" data-l="${n}" aria-pressed="${n === qLv}" ${avail[n] ? '' : 'disabled'} style="border-left:3px solid ${l.col}">${l.short}</button>`).join('');
+  $('qSide').innerHTML = SIDE.map((s, n) => `<button type="button" data-s="${n}" aria-pressed="${n === qSide || (qLv === 0 && n === 0)}" ${qLv === 0 && n ? 'disabled' : ''}>${s}<span style="color:var(--mute);font-weight:400"> ${n ? '南/北' : '东/西'}</span></button>`).join('');
+  $('qQty').innerHTML = [1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === qQty}"><span class="num">${n}</span></button>`).join('');
+  $('qMet').innerHTML = ['视野最好', '性价比最高'].map((s, n) => `<button type="button" data-m="${n}" aria-pressed="${n === qMet}">${s}</button>`).join('');
+  const side = qLv === 0 ? 0 : qSide, p = pr(qLv, side);
+  $('qHint').className = 'note'; $('qHint').textContent = `${LV[qLv].name} · ${qLv ? SIDE[side] : '包厢席'} ¥${fmt(p)} · ${qQty} 张合计 ¥${fmt(p * qQty)}`;
+}
+$('qLv').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { qLv = +b.dataset.l; renderQuick(); } });
+$('qSide').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { qSide = +b.dataset.s; renderQuick(); } });
+$('qMet').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { qMet = +b.dataset.m; renderQuick(); } });
+$('qQty').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { qQty = +b.dataset.n; renderQuick(); } });
+function findBest(lv, side, q, metric = 0, onlySi = null) {
+  const arr = metric ? sVal : sView; let best = null, bs = -1;
+  const secs = onlySi !== null ? [sections[onlySi]] : sections.filter(S => lv === 0 ? S.vip : (!S.vip && S.side === side));
+  for (const S of secs) for (const row of S.rows) {
+    if (lv !== null && row.lv !== lv) continue;
+    let run = 0, sum = 0;
+    for (let j = 0; j < row.count; j++) {
+      const i = row.start + j;
+      if (state[i] || cartSet.has(i)) { run = 0; sum = 0; continue; }
+      run++; sum += arr[i];
+      if (run > q) { sum -= arr[i - q]; run = q; }
+      if (run === q && sum > bs) { bs = sum; best = i - q + 1; }
+    }
+  }
+  return best === null ? null : [...Array(q)].map((_, j) => best + j);
+}
+$('bQuick').onclick = () => { if (!canBuy()) return; renderQuick(); openModal($('quick')); };
+$('qGo').onclick = () => {
+  const got = findBest(qLv, qLv === 0 ? 0 : qSide, qQty, qMet);
+  if (!got) { $('qHint').className = 'note err'; $('qHint').innerHTML = `${LV[qLv].name}已经找不到 ${qQty} 个连座了，试试少选几张或换个票档${waitOpen() ? '，或 <a href="#" id="qWait" style="color:var(--gold)">加入候补</a>' : ''}`; const a = $('qWait'); if (a) a.onclick = ev => { ev.preventDefault(); closeModal($('quick')); openWait(qLv, qLv ? qSide : 0); }; return; }
+  clearCart(); got.forEach(addCart);
+  closeModal($('quick')); select(got[0], true); refresh();
+  const avgV = got.reduce((a, i) => a + sView[i], 0) / got.length;
+  toast(`已选好：${sections[sSec[got[0]]].no}区 ${sRow[got[0]]}排 ${range(got)} · 视野 ${avgV.toFixed(1)}`);
+};
+
+// checkout
+let timerId = null, lockEnd = 0, payIdx = 0;
+const attMemo = {};
+function stopTimer() { clearInterval(timerId); timerId = null; }
+function renderCheckout() {
+  $('coItems').innerHTML = cart.map(i => { const {L, loc} = label(i); return `<li><i style="background:${L.col}"></i><span>${sections[sSec[i]].no}区 ${sRow[i]}排 ${sNum[i]}座<small>${L.name} · ${loc}</small></span><b class="num">¥${fmt(priceOf(i))}</b><button class="x" type="button" data-i="${i}" aria-label="移除">×</button></li><li style="border:0;padding:0 0 8px"><input class="att" data-i="${i}" maxlength="20" autocomplete="off" placeholder="这张票的实名观演人（默认同取票人）" aria-label="观演人" value="${esc(attMemo[i] || '')}"></li>`; }).join('');
+  $('coN').textContent = cart.length; $('coTotal').textContent = '¥' + fmt(cartTotal());
+  if (!cart.length) { closeModal($('checkout')); toast('购物车已空'); }
+}
+$('coItems').addEventListener('input', e => { const a = e.target.closest('.att'); if (a) attMemo[a.dataset.i] = a.value; });
+$('coItems').addEventListener('click', e => { const b = e.target.closest('.x'); if (b) { removeCart(+b.dataset.i); refresh(); renderCheckout(); } });
+$('coPay').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; payIdx = [...b.parentNode.children].indexOf(b); [...b.parentNode.children].forEach((c, n) => c.setAttribute('aria-pressed', n === payIdx)); });
+$('cbGo').onclick = () => {
+  if (!cart.length) return;
+  renderCheckout(); $('coErr').textContent = ''; $('coPayBtn').disabled = false; $('coPayBtn').textContent = '模拟支付';
+  if (!canBuy()) return;
+  stopTimer();
+  const tick = () => {
+    const left = Math.max(0, cartLockEnd - Date.now()), m = Math.floor(left / 60000), s = Math.floor(left / 1000) % 60;
+    $('timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    if (!left) { closeModal($('checkout')); clearCart(); refresh(); toast('锁座超时，座位已释放'); }
+  };
+  tick(); timerId = setInterval(tick, 1000); openModal($('checkout'));
+};
+$('coForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('coName').value.trim(), phone = $('coPhone').value.trim();
+  if (!name) return $('coErr').textContent = '请填写取票人姓名';
+  if (!/^1\d{10}$/.test(phone)) return $('coErr').textContent = '请填写 11 位手机号';
+  if (cart.some(i => state[i])) return $('coErr').textContent = '有座位刚刚被抢走了，请返回重新选座';
+  if (!canBuy(true)) return $('coErr').textContent = '已停止售票';
+  $('coErr').textContent = ''; $('coPayBtn').disabled = true; $('coPayBtn').textContent = '支付处理中…';
+  setTimeout(() => {
+    const o = {id: orderId(), matchId: curM.n, time: fullStr(now()).slice(0, 16), prices: cart.map(priceOf),
+      seats: cart.slice(), tickets: cart.map(i => ({no: newNo(), used: null, gate: null, status: 'ok', holder: (attMemo[i] || '').trim().slice(0, 20) || name.slice(0, 20)})), name: name.slice(0, 20), phone: phone.slice(0, 3) + '****' + phone.slice(7), pay: PAYS[payIdx], total: cartTotal()};
+    orders.unshift(o); save(); clearCart(); recompute(); refresh(); renderOrdersCount();
+    closeModal($('checkout')); showTickets(o, true);
+  }, 1200);
+});
+
+// ---------- tickets ----------
+const orderId = () => { const d = new Date(now() + 8 * HOUR), p = x => String(x).padStart(2, '0'); return `XH${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`; };
+const mOf = o => MATCHES[o.matchId - 1];
+const GOLD = 'linear-gradient(100deg,#8a6420,#f6e19c 28%,#c99a45 50%,#fff1bd 68%,#a9792d)';
+const ROSE = 'linear-gradient(100deg,#8c5a4a,#f7d2bf 30%,#c98c74 52%,#ffe3d4 70%,#9b6553)';
+const SILVER = 'linear-gradient(100deg,#7d8696,#f4f7fb 30%,#aab3c2 52%,#ffffff 68%,#8a93a3)';
+const COPPER = 'linear-gradient(100deg,#5a3311,#b57636 35%,#6e4218 60%,#bf8446)';
+const THEME = [
+  {t1: '#16110a', t2: '#050403', ink: '#f6e7c1', sub: '#cdb27a', foil: GOLD, line: 'rgba(233,198,118,.55)', box: 'rgba(233,198,118,.07)', pat: '#e3bf6e'},
+  {t1: '#4a0d1d', t2: '#16040a', ink: '#fbe9ec', sub: '#e2b8a0', foil: GOLD, line: 'rgba(233,198,118,.4)', box: 'rgba(255,255,255,.06)', pat: '#e9c676'},
+  {t1: '#2c1760', t2: '#0d0722', ink: '#f1eaff', sub: '#d8bfc0', foil: ROSE, line: 'rgba(247,210,191,.38)', box: 'rgba(255,255,255,.06)', pat: '#f2cdbb'},
+  {t1: '#f7efdf', t2: '#e2d1ad', ink: '#2a1d0f', sub: '#7b5a35', foil: COPPER, line: 'rgba(110,66,24,.35)', box: 'rgba(110,66,24,.07)', pat: '#9a6630'},
+  {t1: '#0b3d34', t2: '#03130f', ink: '#e7fbf5', sub: '#b9d6c4', foil: GOLD, line: 'rgba(233,198,118,.32)', box: 'rgba(255,255,255,.06)', pat: '#d9c27e'},
+  {t1: '#0f2b63', t2: '#050d22', ink: '#eaf2ff', sub: '#b4c3e0', foil: SILVER, line: 'rgba(220,230,250,.32)', box: 'rgba(255,255,255,.06)', pat: '#cfd9ee'},
+  {t1: '#2b2d35', t2: '#101115', ink: '#eceef3', sub: '#aeb3c0', foil: SILVER, line: 'rgba(220,226,240,.28)', box: 'rgba(255,255,255,.05)', pat: '#c3c9d6'}
+];
+const PERK = ['专属礼宾 · 包厢酒廊 · 贵宾专用 V1 通道 · 赛前球员通道参观', '贵宾层休息厅 · 赛前自助酒会', '', '', '', '', ''];
+function rosette(col) {
+  let d = '';
+  for (let k2 = 0; k2 < 7; k2++) {
+    const ph = k2 * Math.PI / 7;
+    for (let i = 0; i <= 360; i++) { const a = i / 360 * Math.PI * 2, r = 78 + 22 * Math.sin(9 * a + ph) + 8 * Math.sin(23 * a); d += (i ? 'L' : 'M') + (120 + r * Math.cos(a)).toFixed(1) + ' ' + (120 + r * Math.sin(a)).toFixed(1); }
+  }
+  for (let k2 = 0; k2 < 5; k2++) {
+    for (let i = 0; i <= 240; i++) { const a = i / 240 * Math.PI * 2, r = 30 + 10 * Math.sin(12 * a + k2); d += (i ? 'L' : 'M') + (120 + r * Math.cos(a)).toFixed(1) + ' ' + (120 + r * Math.sin(a)).toFixed(1); }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><path d="${d}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width=".6"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+THEME.forEach(t => t.patUrl = rosette(t.pat));
+function codeSvg(seed) {
+  const n = 21; let r = '';
+  const finder = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+  const inF = (x, y) => (x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!inF(x, y) && hash(seed, x + 1, y + 1) < .5) r += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true">${finder(0, 0)}${finder(14, 0)}${finder(0, 14)}${r}</svg>`;
+}
+const FLOORS = ['1F', '2F', '3F', '5F'];
+function gateOf(i) {
+  const S = sections[sSec[i]];
+  if (S.vip) return {id: 'V1', floor: '贵宾层', stand: '西看台贵宾专用'};
+  const tw = Math.PI * 2, a = ((S.tc + Math.PI / 2) % tw + tw) % tw + Math.PI / 4 + 1e-6;
+  const n = 1 + Math.min(3, Math.floor((a % (Math.PI / 2)) / (Math.PI / 2) * 4));
+  return {id: 'NESW'[S.q] + n, floor: FLOORS[S.tier], stand: S.stand};
+}
+const seedOf = no => { let x = 7; for (const ch of no) x = (x * 31 + ch.charCodeAt(0)) % 1000003; return x; };
+const epoch = () => Math.floor(Date.now() / 15000);
+const dynCode = (no, ep) => codeSvg((seedOf(no) * 13 + ep) % 9999991);
+const fmtNo = no => no.replace(/^(XH)(\d{4})(\d{4})(\d+)$/, '$1 $2 $3 $4');
+function ticketHtml(o, n) {
+  const i = o.seats[n], t = o.tickets[n], S = sections[sSec[i]], lv = sLv[i], L = LV[lv], th = THEME[lv], g = gateOf(i), M = mOf(o), past = now() >= M.end;
+  const vars = `--t1:${th.t1};--t2:${th.t2};--ink2:${th.ink};--tsub:${th.sub};--tfoil:${th.foil};--tline:${th.line};--tbox:${th.box};--pat:${th.patUrl}`;
+  const stub = t.status === 'resold' ? `<div class="tvoid">已转售</div><div class="tcd">原票码已作废</div>`
+    : t.status === 'listed' ? `<div class="tvoid">转售中</div><div class="tcd">等待买家</div>`
+    : `<div class="dyn" data-no="${esc(t.no)}">${t.used ? codeSvg(seedOf(t.no)) : dynCode(t.no, epoch())}</div><div class="tcd">${t.used ? '已检票' : '动态码 · <b>15</b>s 后刷新'}</div>`;
+  const acts = t.status === 'resold' ? `<p class="note" style="margin:0">已按原价转售，退款 ¥${fmt(t.refund || 0)}（模拟）</p>`
+    : t.status === 'listed' ? `<button class="b" type="button" data-unlist="${n}">取消转售</button><button class="b" type="button" data-go="${i}">带我去座位</button>`
+    : t.used ? `<button class="b" type="button" data-chk="${esc(t.no)}">再刷一次试试</button><button class="b" type="button" data-go="${i}">带我去座位</button>`
+    : `<button class="b pri" type="button" data-chk="${esc(t.no)}">检票</button><button class="b" type="button" data-go="${i}">去座位</button><button class="b" type="button" data-xfer="${n}">转赠</button><button class="b" type="button" data-sell="${n}">原价转售</button>`;
+  return `<article class="tkt${t.used ? ' used' : ''}${lv === 0 ? ' vip' : ''}${t.status === 'resold' ? ' resold' : ''}" style='${vars}'>
+    <div class="hl"></div>${lv === 0 ? '<div class="wm">VIP</div>' : ''}
+    <div class="tm">
+      <div class="th"><div class="brand"><span class="tf2">星河体育场</span><small>STAR RIVER STADIUM</small></div><span class="lvtag">${L.name}</span></div>
+      <div class="ev"><b>2027 星河联赛 第 ${M.round} 轮</b> · 星河FC vs ${M.opp}${M.tag ? ` · ${M.tag}` : ''}</div>
+      <div class="trs"><div><small>区 SECTOR</small><b class="tf2">${S.no}</b></div><div><small>排 ROW</small><b class="tf2">${sRow[i]}</b></div><div><small>座 SEAT</small><b class="tf2">${sNum[i]}</b></div></div>
+      <dl class="ti"><div><dt>开球时间</dt><dd>${dstr(M.ko)}</dd></div><div><dt>检票口</dt><dd>${g.id} 口 · ${g.floor}</dd></div>
+        <div><dt>看台</dt><dd>${S.stand} · ${TIERN[S.tier]}</dd></div><div><dt>实名观演人</dt><dd>${esc(t.holder)}${t.transferred ? '<span class="holder">受赠</span>' : ''}</dd></div></dl>
+      ${PERK[lv] ? `<div class="perk">${PERK[lv]}</div>` : ''}
+      <div class="tfoot">${past ? '比赛已结束 · ' : ''}${o.fromWait ? '候补出票 · ' : ''}第 ${n + 1}/${o.seats.length} 张 · 视野 ${sView[i].toFixed(1)} · 订单 ${esc(o.id)} · 演示票，不可用于入场</div>
+    </div>
+    <div class="ts"><div class="tprice tf2">¥${fmt(o.prices ? o.prices[n] : priceOf(i))}</div>${stub}<div class="tno">${esc(fmtNo(t.no))}</div></div>
+    ${t.used ? `<div class="stamp">已入场<small>${esc(t.used)} · ${esc(t.gate)} 口</small></div>` : ''}
+  </article>
+  <div class="tact">${acts}</div>`;
+}
+let shown = null, lastEp = epoch();
+setInterval(() => {
+  if (!$('done').classList.contains('on')) return;
+  const ep = epoch(), left = 15 - Math.floor(Date.now() / 1000) % 15;
+  $('dTickets').querySelectorAll('.tcd b').forEach(b => b.textContent = left);
+  if (ep !== lastEp) { lastEp = ep; $('dTickets').querySelectorAll('.tkt:not(.used) .dyn').forEach(d => d.innerHTML = dynCode(d.dataset.no, ep)); }
+}, 1000);
+function showTickets(o, fresh) {
+  shown = o; const M = mOf(o);
+  $('mdInfo').innerHTML = `<div>比赛<b>第 ${M.round} 轮 vs ${esc(M.opp)}</b></div><div>开球<b>${dstr(M.ko)}</b></div><div>开门入场<b>${dstr(M.ko - 90 * MIN)}</b></div><div>交通<b>地铁 星河体育场站</b></div>`;
+  $('dOk').style.display = fresh ? '' : 'none';
+  $('dTitle').textContent = fresh === 'wait' ? '候补成功，已出票（模拟）' : fresh ? '购票成功（模拟）' : '我的电子票';
+  $('dMeta').textContent = `订单号 ${o.id} · ${o.time} · ${o.pay} · 合计 ¥${fmt(o.total)} · 取票人 ${o.name} ${o.phone}`;
+  $('dTickets').innerHTML = o.seats.map((_, n) => ticketHtml(o, n)).join('');
+  openModal($('done'));
+}
+let xferN = -1;
+const rerender = () => { if (shown) $('dTickets').innerHTML = shown.seats.map((_, n) => ticketHtml(shown, n)).join(''); renderOrders(); };
+$('dTickets').addEventListener('click', e => {
+  const c = e.target.closest('[data-chk]'), g = e.target.closest('[data-go]');
+  const x = e.target.closest('[data-xfer]'), s = e.target.closest('[data-sell]'), u = e.target.closest('[data-unlist]');
+  if (x) { xferN = +x.dataset.xfer; const i = shown.seats[xferN]; $('xInfo').textContent = `${label(i).short} · ${LV[sLv[i]].name} · 当前观演人 ${shown.tickets[xferN].holder}`; $('xName').value = ''; $('xPhone').value = ''; $('xErr').textContent = ''; openModal($('xfer')); }
+  if (s) {
+    const n = +s.dataset.sell, i = shown.seats[n], o = shown, t = o.tickets[n], fv = o.prices ? o.prices[n] : priceOf(i);
+    if (now() >= mOf(o).ko) return toast('比赛已开始，不能转售');
+    if (!s.dataset.sure) { s.dataset.sure = 1; s.textContent = `确认按 ¥${fmt(fv)} 转售？`; return; }
+    t.status = 'listed'; save(); recompute(); refresh(); rerender();
+    toast('已上架官方转售：按原价出售，售出后自动退款');
+    setTimeout(() => { if (t.status !== 'listed') return; t.status = 'resold'; t.refund = fv; save(); recompute(); refresh(); rerender(); toast(`转售成功：${label(i).short} 已售出，退款 ¥${fmt(t.refund)}（模拟）`); }, 6000 + Math.random() * 8000);
+  }
+  if (u) { const n = +u.dataset.unlist, t = shown.tickets[n]; if (t.status === 'listed') { t.status = 'ok'; save(); recompute(); refresh(); rerender(); toast('已取消转售，门票回到你的票夹'); } }
+  if (c) { closeModal($('done')); openGate(c.dataset.chk); }
+  if (g) { closeModal($('done')); goToSeat(+g.dataset.go); }
+});
+$('xForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('xName').value.trim(), phone = $('xPhone').value.trim();
+  if (!name) return $('xErr').textContent = '请填写接收人姓名';
+  if (!/^1\d{10}$/.test(phone)) return $('xErr').textContent = '请填写 11 位手机号';
+  const t = shown.tickets[xferN]; t.holder = name.slice(0, 20); t.transferred = true; t.no = newNo();
+  save(); closeModal($('xfer')); rerender(); toast(`已转赠给 ${name.slice(0, 20)}，原票码作废并已生成新票码`);
+});
+$('dOrders').onclick = () => { closeModal($('done')); renderOrders(); openModal($('orders')); };
+
+// ---------- gate ----------
+const GATES = [{id: 'V1', label: 'V1 口 · 西看台贵宾专用'}];
+'NESW'.split('').forEach((L, q) => { for (let n = 1; n <= 4; n++) GATES.push({id: L + n, label: `${L}${n} 口 · ${STAND[q]}`}); });
+$('gSel').innerHTML = GATES.map(g => `<option value="${g.id}">${g.label}</option>`).join('');
+const allTickets = () => orders.filter(o => curM && o.matchId === curM.n).flatMap(o => o.tickets.map((t, n) => ({o, n, t, i: o.seats[n]})));
+const anyTicket = raw => { const no = raw.replace(/\s+/g, '').toUpperCase(); for (const o of orders) { const n = o.tickets.findIndex(t => t.no === no); if (n >= 0) return {o, n, t: o.tickets[n], i: o.seats[n]}; } return null; };
+function findTicket(raw) { const no = raw.replace(/\s+/g, '').toUpperCase(); return allTickets().find(x => x.t.no === no) || null; }
+function idleScreen() { $('gScr').innerHTML = `<span class="gname">${$('gSel').value} 口</span><div><div class="frame"></div><p style="margin:0;color:#cfc7b6">请将票码对准扫描区</p></div>`; }
+function renderGateList() {
+  const list = allTickets();
+  $('gList').innerHTML = list.length ? list.map(x => `<button type="button" class="${x.t.used ? 'u' : ''}" data-no="${esc(x.t.no)}"><span>${label(x.i).short} · ${esc(x.t.holder)}</span><small>${gateOf(x.i).id} 口 · ${x.t.status === 'resold' ? '已转售' : x.t.status === 'listed' ? '转售中' : x.t.used ? '已入场' : '未检票'}</small></button>`).join('')
+    : '<p class="note" style="margin:0">本场还没有电子票，先去选座购票吧。</p>';
+}
+let scanning = false;
+function scan(raw, ep = epoch()) {
+  if (scanning) return;
+  const f = findTicket(raw); scanning = true;
+  $('gScr').innerHTML = `<span class="gname">${$('gSel').value} 口</span><div><div class="frame">${f ? dynCode(f.t.no, ep) : codeSvg(seedOf(raw || 'x'))}<div class="laser"></div></div><p style="margin:0;color:#cfc7b6">正在识别票码…</p></div>`;
+  setTimeout(() => { scanning = false; verify(raw, ep); }, reduce ? 300 : 1100);
+}
+function result(kind, title, text, actions = '') {
+  $('gScr').innerHTML = `<span class="gname">${$('gSel').value} 口</span><div class="res ${kind}"><i>${{ok2: '✓', warn: '!', bad: '×'}[kind]}</i><h3>${title}</h3><p>${text}</p>${actions ? `<div class="row2">${actions}</div>` : ''}</div>`;
+}
+function verify(raw, ep = epoch()) {
+  const f = findTicket(raw), gate = $('gSel').value, again = `<button class="b" type="button" data-act="reset">继续检票</button>`;
+  if (!f) { const a = anyTicket(raw); if (a) { const M = mOf(a.o); return result('bad', '非本场门票', `这是第 ${M.round} 轮 vs ${esc(M.opp)}（${dstr(M.ko)}）的门票${now() >= M.end ? '，比赛已结束' : ''}`, again); } return result('bad', '票号无效', '没有找到这张票，请核对票号后再试', again); }
+  if (now() < curM.ko - 90 * MIN) return result('warn', '未到入场时间', `本场 ${dstr(curM.ko - 90 * MIN)} 开门入场。可以用右侧「时光机」快进到比赛日体验检票`, again);
+  const {t, i} = f, g = gateOf(i), lab = label(i).short;
+  if (t.status === 'resold') return result('bad', '票已转售', '这张票已在官方平台转售，原票码已作废', again);
+  if (t.status === 'listed') return result('warn', '转售中的票', '这张票正在官方转售，请先取消转售再入场', again);
+  if (ep < epoch() - 1) return result('bad', '票码已过期', '动态票码每 15 秒刷新一次，截图或录屏无法入场，请打开电子票现场出示', again);
+  if (t.used) return result('bad', '重复检票', `该票已于 ${esc(t.used)} 在 ${esc(t.gate)} 口检票入场，不能再次入场`, again);
+  if (g.id !== gate) return result('warn', '入口不符', `${lab} 请从 ${g.id} 口（${g.stand}）入场`, `<button class="b pri" type="button" data-act="switch" data-gate="${g.id}" data-no="${esc(t.no)}">前往 ${g.id} 口重新检票</button>`);
+  t.used = fullStr(now()).slice(5, 16); t.gate = gate;
+  save(); renderGateList(); renderOrders();
+  result('ok2', sLv[i] === 0 ? '尊贵的 VIP，欢迎光临' : '检票通过', `实名核验：${esc(t.holder)} ✓<br>${lab}，请走 ${g.floor} 通道${sLv[i] === 0 ? '，礼宾将引导您前往包厢' : ''}`, `<button class="b pri" type="button" data-act="go" data-i="${i}">带我去座位</button>${again}`);
+}
+$('gScr').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'reset') idleScreen();
+  if (b.dataset.act === 'switch') { $('gSel').value = b.dataset.gate; scan(b.dataset.no); }
+  if (b.dataset.act === 'go') { closeModal($('gate')); goToSeat(+b.dataset.i); }
+});
+$('gSel').addEventListener('change', idleScreen);
+$('gList').addEventListener('click', e => { const b = e.target.closest('[data-no]'); if (b) scan(b.dataset.no, $('gShot').checked ? epoch() - 4 : epoch()); });
+$('gForm').addEventListener('submit', e => { e.preventDefault(); const v = $('gNo').value.trim(); if (v) scan(v); });
+function openGate(no) {
+  renderGateList(); idleScreen(); openModal($('gate'));
+  if (no) { const f = findTicket(no); if (f) $('gSel').value = gateOf(f.i).id; scan(no); }
+}
+$('bGate').onclick = () => openGate();
+function goToSeat(i) {
+  if (seatMode) exitSeat();
+  select(i);
+  const S = sections[sSec[i]], q = P(A0 + FD + 34, B0 + FD + 34, S.tc), w = P(A0 + FD, B0 + FD, S.tc);
+  flyTo(new THREE.Vector3(q[0], 6, q[1]), new THREE.Vector3(w[0], 24, w[1]), 1400);
+  fly.after = () => setTimeout(enterSeat, 250);
+}
+
+// ---------- orders ----------
+function renderOrdersCount() { $('oCount').textContent = orders.length + waits.filter(w => w.status === 'waiting').length; }
+function refundRule(o) {
+  const M = o ? mOf(o) : curM; if (!M) return {ok: false, fee: 1, txt: '赛季已结束'};
+  const h = (M.ko - now()) / 3.6e6;
+  return h > 168 ? {ok: true, fee: 0, txt: '现在退票可全额退款'} : h > 72 ? {ok: true, fee: .2, txt: '现在退票收取 20% 手续费'} : {ok: false, fee: 1, txt: '开赛前 72 小时内不可退票，可使用转赠或原价转售'};
+}
+const mTitle = M => `第 ${M.round} 轮 · 星河FC vs ${esc(M.opp)}`;
+function renderOrders() {
+  const rr = refundRule();
+  $('oPolicy').innerHTML = `<b>退票规则</b>：开赛 7 天前全额退；7 天至 72 小时前收 20% 手续费；72 小时内不可退，可转赠或原价转售。候补未出票前可随时取消、全额退款。${curM ? `<br><b>本场：${rr.txt}</b>。` : ''}`;
+  const groups = [...new Set([...orders.map(o => o.matchId), ...waits.map(w => w.matchId)])].sort((a, b) => a - b);
+  $('oList').innerHTML = groups.length ? groups.map(mid => {
+    const M = MATCHES[mid - 1], ended = now() >= M.end;
+    const os = orders.map((o, n) => ({o, n})).filter(x => x.o.matchId === mid).map(({o, n}) => {
+      const r = refundRule(o), locked = o.tickets.some(t => t.used || t.status !== 'ok' || t.transferred);
+      return `<div class="ord"><div class="h"><b>${esc(o.id)}${o.fromWait ? '<span class="pill">候补</span>' : ''}</b><span class="num foil">¥${fmt(o.total)}</span></div>
+      <small>${esc(o.time)} · ${esc(o.pay)} · ${esc(o.name)} ${esc(o.phone)}</small>
+      <div style="margin-top:4px">${o.seats.map(i => `${label(i).short}（${LV[sLv[i]].short}）`).join('、')}</div>
+      <small>${o.tickets.filter(t => t.used).length} 张已入场 · ${o.tickets.filter(t => t.status === 'listed').length} 张转售中 · ${o.tickets.filter(t => t.status === 'resold').length} 张已转售 · ${o.tickets.filter(t => t.transferred).length} 张已转赠</small>
+      <div class="row2"><button class="b pri" type="button" data-v="${n}">电子票</button>${ended ? '<button class="b" type="button" disabled>比赛已结束</button>' : locked ? '<button class="b" type="button" disabled>已入场或已转让，不可退</button>' : r.ok ? `<button class="b" type="button" data-r="${n}">退票${r.fee ? '（扣 20%）' : ''}</button>` : '<button class="b" type="button" disabled>72 小时内不可退</button>'}</div></div>`;
+    }).join('');
+    const ws = waits.map((w, n) => ({w, n})).filter(x => x.w.matchId === mid).map(({w, n}) => `<div class="ord"><div class="h"><b>候补 · ${LV[w.lv].name}${w.lv ? ' · ' + SIDE[w.side] : ''} × ${w.qty}</b><span class="num foil">¥${fmt(w.total)}</span></div>
+      <small>${esc(w.time)} · ${esc(w.name)} ${esc(w.phone)} · ${w.status === 'waiting' ? `候补中，将于 ${dstr(M.ko - 3 * DAY)} 统一出票` : w.status === 'filled' ? '已出票，见上方订单' : '已取消，已全额退款（模拟）'}</small>
+      ${w.status === 'waiting' ? `<div class="row2"><button class="b" type="button" data-wc="${n}">取消候补</button></div>` : ''}</div>`).join('');
+    return `<div class="mg">${mTitle(M)}${M.tag ? `<span class="pill">${M.tag}</span>` : ''}<small style="display:block;font:12px -apple-system,sans-serif;color:var(--mute)">${dstr(M.ko)}${ended ? ' · 已结束' : ''}</small></div>${os}${ws}`;
+  }).join('') : '<p class="empty">还没有订单。点座位加入购物车，或用「快速购票」试试。</p>';
+}
+$('oList').addEventListener('click', e => {
+  const v = e.target.closest('[data-v]'), r = e.target.closest('[data-r]'), wc = e.target.closest('[data-wc]');
+  if (v) { closeModal($('orders')); showTickets(orders[+v.dataset.v], false); }
+  if (r) {
+    if (!r.dataset.sure) { r.dataset.sure = 1; r.textContent = '确认退票？'; r.classList.add('pri'); return; }
+    const o0 = orders[+r.dataset.r], rr = refundRule(o0);
+    if (o0.tickets.some(t => t.used || t.status !== 'ok' || t.transferred) || !rr.ok) return toast('这笔订单现在不能退票');
+    const o = orders.splice(+r.dataset.r, 1)[0];
+    save(); recompute(); refresh(); renderOrders(); renderOrdersCount(); toast(`已退票，退款 ¥${fmt(Math.round(o.total * (1 - rr.fee)))}（模拟）`);
+  }
+  if (wc) {
+    if (!wc.dataset.sure) { wc.dataset.sure = 1; wc.textContent = '确认取消候补？'; wc.classList.add('pri'); return; }
+    const w = waits[+wc.dataset.wc]; if (w.status === 'waiting') { w.status = 'cancelled'; save(); renderOrders(); renderOrdersCount(); toast(`已取消候补，退款 ¥${fmt(w.total)}（模拟）`); }
+  }
+});
+$('bOrders').onclick = () => { renderOrders(); openModal($('orders')); };
+$('oReset').onclick = e => {
+  const b = e.currentTarget;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '确认清空全部订单？'; return; }
+  delete b.dataset.sure; b.textContent = '重置演示数据';
+  orders = []; waits = []; save(); clearCart(); recompute(); refresh(); renderOrders(); renderOrdersCount(); toast('演示数据已重置');
+};
+
+// ---------- live inventory ----------
+function recompute() {
+  const f = soldFrac(curM, now()), own = new Map();
+  if (curM) for (const o of orders) if (o.matchId === curM.n) o.tickets.forEach((t, k) => own.set(o.seats[k], t.status === 'listed' ? 3 : t.status === 'resold' ? 1 : 2));
+  let changed = false;
+  for (let i = 0; i < TOTAL; i++) {
+    const s = own.has(i) ? own.get(i) : cartSet.has(i) ? 0 : !curM ? 1 : qArr[i] < f ? 1 : 0;
+    if (state[i] !== s) { state[i] = s; changed = true; }
+  }
+  return changed;
+}
+function buildOrder(m) {
+  const key = new Float32Array(TOTAL), idx = new Uint32Array(TOTAL);
+  for (let i = 0; i < TOTAL; i++) {
+    const S = sections[sSec[i]], r = .55 * hash(sSec[i] + 1 + m.n * 997, sRow[i], Math.floor(sNum[i] / 4) + 1) + .45 * hash(i + 1, m.n, 11);
+    key[i] = -Math.log(1 - r * .999999) / (.5 + .12 * sView[i] + (S.side ? 0 : .2)); idx[i] = i;
+  }
+  idx.sort((a, b) => key[a] - key[b]);
+  for (let r = 0; r < TOTAL; r++) qArr[idx[r]] = (r + .5) / TOTAL;
+}
+const remaining = () => { let n = 0; for (let i = 0; i < TOTAL; i++) if (!state[i]) n++; return n; };
+const waitOpen = () => curM && phaseOf(curM, now()) === 'sale' && now() < curM.ko - 3 * DAY;
+
+// ---------- waitlist (by price, no seat choice, all filled 3 days before kick-off) ----------
+let wSel = null, wQty = 1;
+const PP = [[0, 0]]; for (let l = 1; l < LV.length; l++) PP.push([l, 0], [l, 1]);
+const ppAvail = (lv, side) => { let n = 0; for (let i = 0; i < TOTAL; i++) if (!state[i] && sLv[i] === lv && (lv === 0 || sections[sSec[i]].side === side)) n++; return n; };
+function openWait(lv, side) {
+  if (!waitOpen()) return toast(curM && now() >= curM.ko - 3 * DAY ? '候补已截止，正在出票' : '当前不能候补');
+  const av = PP.map(([l, s]) => ppAvail(l, s));
+  wSel = lv !== undefined && !av[PP.findIndex(([l, s]) => l === lv && s === side)] ? [lv, side] : (PP.find(([l, s], k) => !av[k]) || null);
+  const mine = waits.filter(w => w.matchId === curM.n && w.status === 'waiting').reduce((a, w) => a + w.qty, 0);
+  $('wNote').textContent = `${mTitle(curM)} · 候补将于 ${dstr(curM.ko - 3 * DAY)}（开赛前 3 天）统一出票，按票价自动分配座位，保证出票。未出票前可随时取消、全额退款。本场你已候补 ${mine} 张，每场限 6 张。`;
+  const render = () => {
+    $('wList').innerHTML = PP.map(([l, s], k) => `<button type="button" data-k="${k}" aria-pressed="${!!wSel && wSel[0] === l && wSel[1] === s}" ${av[k] ? 'disabled' : ''}><span><i style="background:${LV[l].col}"></i>${LV[l].short}${l ? ' · ' + SIDE[s] : ''}</span><span class="num">¥${fmt(pr(l, s))}</span><small>${av[k] ? `还有 ${fmt(av[k])} 张，可直接购买` : '已售罄 · 可候补'}</small></button>`).join('');
+    const maxQ = Math.max(1, 6 - mine); wQty = Math.min(wQty, maxQ);
+    $('wQty').innerHTML = [1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === wQty}" ${n > maxQ ? 'disabled' : ''}><span class="num">${n}</span></button>`).join('');
+    const tot = wSel ? pr(wSel[0], wSel[1]) * wQty : 0;
+    $('wSum').textContent = wSel ? `${LV[wSel[0]].name}${wSel[0] ? ' · ' + SIDE[wSel[1]] : ''} × ${wQty}` : '请选择一个已售罄的票价';
+    $('wTotal').textContent = wSel ? '¥' + fmt(tot) : '';
+    $('wPay').disabled = !wSel || mine >= 6;
+  };
+  $('wList').onclick = e => { const b = e.target.closest('button'); if (b) { wSel = PP[+b.dataset.k]; render(); } };
+  $('wQty').onclick = e => { const b = e.target.closest('button'); if (b) { wQty = +b.dataset.n; render(); } };
+  $('wErr').textContent = ''; render(); openModal($('wait'));
+}
+$('wForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('wName').value.trim(), phone = $('wPhone').value.trim();
+  if (!wSel) return $('wErr').textContent = '请选择候补票价';
+  if (!name) return $('wErr').textContent = '请填写取票人姓名';
+  if (!/^1\d{10}$/.test(phone)) return $('wErr').textContent = '请填写 11 位手机号';
+  if (!waitOpen()) return $('wErr').textContent = '候补已截止';
+  waits.push({id: orderId(), matchId: curM.n, lv: wSel[0], side: wSel[1], qty: wQty, total: pr(wSel[0], wSel[1]) * wQty, price: pr(wSel[0], wSel[1]), name: name.slice(0, 20), phone: phone.slice(0, 3) + '****' + phone.slice(7), pay: '微信支付', time: fullStr(now()).slice(0, 16), status: 'waiting'});
+  save(); renderOrdersCount(); closeModal($('wait'));
+  toast(`已加入候补：${LV[wSel[0]].name} × ${wQty}，${dstr(curM.ko - 3 * DAY)} 统一出票`);
+});
+$('sbGo').onclick = () => openWait();
+function fillWaits() {
+  const t = now(); let filled = [];
+  for (const w of waits) {
+    const M = MATCHES[w.matchId - 1];
+    if (w.status !== 'waiting' || t < M.ko - 3 * DAY) continue;
+    const ownSet = new Set(orders.filter(o => o.matchId === w.matchId).flatMap(o => o.seats));
+    let best = null, bs = -1;
+    for (const S of sections) {
+      if (w.lv === 0 ? !S.vip : (S.vip || S.side !== w.side)) continue;
+      for (const row of S.rows) {
+        if (row.lv !== w.lv) continue;
+        let run = 0, sum = 0;
+        for (let j = 0; j < row.count; j++) {
+          const i = row.start + j;
+          if (ownSet.has(i)) { run = 0; sum = 0; continue; }
+          run++; sum += sView[i]; if (run > w.qty) { sum -= sView[i - w.qty]; run = w.qty; }
+          if (run === w.qty && sum - hash(i, w.qty, M.n) * 3 > bs) { bs = sum - hash(i, w.qty, M.n) * 3; best = i - w.qty + 1; }
+        }
+      }
+    }
+    if (best === null) continue;
+    const seats = [...Array(w.qty)].map((_, j) => best + j);
+    const o = {id: orderId(), matchId: w.matchId, time: fullStr(Math.max(t, M.ko - 3 * DAY)).slice(0, 16), prices: seats.map(() => w.price), seats, fromWait: true,
+      tickets: seats.map(() => ({no: newNo(), used: null, gate: null, status: 'ok', holder: w.name})), name: w.name, phone: w.phone, pay: w.pay, total: w.total};
+    orders.unshift(o); w.status = 'filled'; w.orderId = o.id; filled.push(o);
+  }
+  if (filled.length) { save(); renderOrdersCount(); return filled; }
+  return null;
+}
+
+// ---------- phase overlay, schedule, time machine ----------
+let curIdx = -2, phase = '', overlayHidden = false, lastRem = -1;
+const two = x => String(x).padStart(2, '0');
+const cdText = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / DAY), h = Math.floor(ms / HOUR) % 24, m = Math.floor(ms / MIN) % 60, s = Math.floor(ms / 1000) % 60; return d ? `${d} 天 ${two(h)}:${two(m)}:${two(s)}` : `${two(h)}:${two(m)}:${two(s)}`; };
+function switchMatch(idx, first) {
+  curIdx = idx; curM = idx >= 0 ? MATCHES[idx] : null;
+  clearCart(); clearSel(); closeSection(); if (seatMode) exitSeat();
+  ['checkout', 'quick', 'wait'].forEach(id => closeModal($(id)));
+  if (curM) buildOrder(curM);
+  recompute(); paint(); renderChips(); updateCart(); overlayHidden = false; phase = '';
+  $('hMatch').textContent = curM ? `第 ${curM.round} 轮 · vs ${curM.opp}${curM.tag ? ' · ' + curM.tag : ''}` : '2027 星河联赛 · 赛季已结束';
+  if (!first && curM) toast(`上一场已结束，切换到第 ${curM.round} 轮 vs ${curM.opp}`);
+}
+function phaseCard(ph, t) {
+  const M = curM;
+  if (!M) return `<div class="pk">2027 星河联赛</div><h2>本赛季主场比赛已全部结束</h2><p class="vs">感谢一路相伴，下赛季见</p><div class="row2"><button class="b" type="button" data-ph="sched">查看赛程</button><button class="b pri" type="button" data-ph="hide">逛逛球场</button></div>`;
+  const head = `<div class="pk">2027 星河联赛 · 第 ${M.round} 轮 · 主场第 ${M.n} 场</div><h2>星河FC <span style="color:var(--mute);font-weight:600">vs</span> ${esc(M.opp)}</h2><div class="vs">${dstr(M.ko)} 开球 · 星河体育场</div>${M.tag ? `<span class="tagx">${M.tag}${M.hot ? ' · 票价上浮 50%' : ''}</span>` : ''}`;
+  const btns = (main) => `<div class="row2" style="margin-top:18px"><button class="b" type="button" data-ph="sched">赛程</button><button class="b" type="button" data-ph="tm">时光机</button><button class="b pri" type="button" data-ph="hide">${main}</button></div>`;
+  if (ph === 'pre') return head + `<div class="cd"><span id="cdV">${cdText(M.open - t)}</span><small>距离开售</small></div>
+    <div class="meta"><div>开售时间<b>${dstr(M.open)}</b></div><div>倒计时候场<b>${dstr(M.open - 30 * MIN)}</b></div><div>停止售票<b>${dstr(M.ko)}</b></div><div>每单限购<b>6 张</b></div></div>
+    <p class="queue">还未到售票时间，开赛前 10 天开售，开售前 30 分钟开放候场倒计时</p>` + btns('先逛逛球场');
+  if (ph === 'count') {
+    const left = M.open - t, q = Math.floor((M.hot ? 260000 : 42000) * (1 - left / (30 * MIN)) ** .6 + hash(Math.floor(t / 5000), M.n, 3) * 900);
+    return head + `<div class="cdring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#ffffff14" stroke-width="3"/><circle id="cdArc" cx="50" cy="50" r="46" fill="none" stroke="#d9b56a" stroke-width="3" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="${289 * (left / (30 * MIN))}"/></svg><div class="cd"><span id="cdV" class="foil">${cdText(left).slice(3)}</span><small>即将开售</small></div></div>
+    <p class="queue">候场中 · 已有 <span class="num" id="cdQ">${fmt(q)}</span> 人在排队${M.hot ? ' · 焦点战预计几分钟内售罄' : ''}</p><p class="note" style="margin:6px 0 0">倒计时结束自动进入选座，不用刷新页面</p>` + btns('先看看座位');
+  }
+  if (ph === 'live') return head + `<div class="cd"><span id="cdV">${cdText(M.end - t)}</span><small>比赛进行中 · 已停止售票 · 结束后自动切换下一场</small></div>` +
+    `<div class="row2" style="margin-top:18px"><button class="b" type="button" data-ph="orders">我的票</button><button class="b" type="button" data-ph="gate">检票口</button><button class="b" type="button" data-ph="tm">时光机</button><button class="b pri" type="button" data-ph="hide">看球场</button></div>`;
+  return '';
+}
+$('phaseCard').addEventListener('click', e => {
+  const b = e.target.closest('[data-ph]'); if (!b) return;
+  const a = b.dataset.ph;
+  if (a === 'hide') { overlayHidden = true; $('phase').classList.remove('on'); }
+  if (a === 'sched') { renderSched(); openModal($('sched')); }
+  if (a === 'tm') { renderTm(); openModal($('tm')); }
+  if (a === 'orders') { overlayHidden = true; $('phase').classList.remove('on'); renderOrders(); openModal($('orders')); }
+  if (a === 'gate') { overlayHidden = true; $('phase').classList.remove('on'); openGate(); }
+});
+$('phaseBar').onclick = () => { if (phase === 'sale') { renderSched(); openModal($('sched')); } else { overlayHidden = false; $('phase').classList.add('on'); $('phaseCard').innerHTML = phaseCard(phase, now()); } };
+function renderSched() {
+  const t = now();
+  $('schList').innerHTML = MATCHES.map(M => {
+    const ph = phaseOf(M, t), ended = t >= M.end;
+    const st = ended ? '<span style="color:var(--mute)">已结束</span>' : ph === 'live' ? '<span style="color:#ff8a8a">比赛中</span>' : ph === 'sale' ? (M === curM && !remaining() ? '<span style="color:#e0506e">已售罄 · 候补</span>' : '<span style="color:#3fd49a">售票中</span>') : ph === 'count' ? '<span style="color:#ffd447">即将开售</span>' : `${dstr(M.open, false)}开售`;
+    return `<div class="${M === curM ? 'cur' : ''}"><span class="rd">${M.round}<small>轮</small></span><span><b>星河FC vs ${esc(M.opp)}</b>${M.tag ? `<span class="pill">${M.tag}</span>` : ''}<small>${dstr(M.ko)}</small></span><span class="st">${st}</span></div>`;
+  }).join('');
+}
+$('bSched').onclick = () => { renderSched(); openModal($('sched')); };
+// time machine
+const SPEEDS = [[1, '×1 实时'], [60, '×60（1 秒=1 分）'], [3600, '×3600（1 秒=1 时）']];
+function jumpTo(t) { tmBase = t; tmAnchor = Date.now(); tick(true); renderTm(); }
+function renderTm() {
+  const t = now(), M = curM;
+  $('tmNow').textContent = fullStr(t);
+  $('tmMode').textContent = tmBase === null ? '现实时间' : `模拟时间 · 流速 ×${tmSpeed}`;
+  const nextOpenM = MATCHES.find(m => m.open - 30 * MIN > t), nextHot = MATCHES.find(m => m.hot && m.open > t);
+  const J = [];
+  if (nextOpenM) J.push([`第 ${nextOpenM.round} 轮开售前 31 分钟`, nextOpenM.open - 31 * MIN]);
+  if (nextHot) J.push([`焦点战（第 ${nextHot.round} 轮）开售前 1 分钟`, nextHot.open - MIN]);
+  if (M) {
+    if (t < M.ko - 3 * DAY) J.push(['本场开赛前 3 天（候补出票）', M.ko - 3 * DAY + 2000]);
+    if (t < M.ko - DAY) J.push(['本场最后一天（余票约千张）', M.ko - DAY + MIN]);
+    if (t < M.ko - 90 * MIN) J.push(['本场开门入场（可检票）', M.ko - 89 * MIN]);
+    if (t < M.ko) J.push(['开球前 1 分钟', M.ko - MIN]);
+    J.push(['本场结束（切换下一场）', M.end + 1000]);
+  }
+  $('tmJumps').innerHTML = J.map(([s, v]) => `<button class="b" type="button" data-t="${v}">${s}<br><small style="color:var(--mute);font-weight:400">${dstr(v)}</small></button>`).join('');
+  $('tmSpeed').innerHTML = SPEEDS.map(([v, s]) => `<button type="button" data-s="${v}" aria-pressed="${tmSpeed === v}">${s}</button>`).join('');
+}
+$('tmJumps').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) jumpTo(+b.dataset.t); });
+$('tmSpeed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const t = now(); tmBase = t; tmAnchor = Date.now(); tmSpeed = +b.dataset.s; renderTm(); });
+$('tmReal').onclick = () => { tmBase = null; tmSpeed = 1; tick(true); renderTm(); toast('已回到现实时间'); };
+$('bTm').onclick = () => { renderTm(); openModal($('tm')); };
+
+// ---------- master clock ----------
+let tickN = 0;
+function tick(force) {
+  const t = now();
+  const idx = MATCHES.findIndex(m => m.end > t);
+  if (idx !== curIdx) switchMatch(idx, curIdx === -2);
+  const ph = phaseOf(curM, t);
+  if (ph !== phase) {
+    const prev = phase; phase = ph;
+    if (prev === 'count' && ph === 'sale') { overlayHidden = true; toast(curM.hot ? `开售！${curM.tag}，手快有手慢无` : '开售啦！现在可以选座购票'); }
+    if (ph === 'live' && prev) { clearCart(); ['checkout', 'quick', 'wait'].forEach(id => closeModal($(id))); toast('比赛开始，已停止售票'); }
+    if (ph !== 'sale' && prev && prev !== ph) overlayHidden = false;
+    if (ph === 'sale' && !prev) overlayHidden = true;
+  }
+  const showOv = ph !== 'sale' && !overlayHidden;
+  $('phase').classList.toggle('on', showOv);
+  if (showOv) {
+    const cdV = $('cdV');
+    if (cdV && !force && tickN % 1 === 0 && $('phaseCard').dataset.ph === ph) {
+      cdV.textContent = ph === 'pre' ? cdText(curM.open - t) : ph === 'count' ? cdText(curM.open - t).slice(3) : cdText(curM.end - t);
+      const arc = $('cdArc'); if (arc) arc.setAttribute('stroke-dashoffset', 289 * Math.max(0, curM.open - t) / (30 * MIN));
+      const q = $('cdQ'); if (q) q.textContent = fmt(Math.floor((curM.hot ? 260000 : 42000) * (1 - (curM.open - t) / (30 * MIN)) ** .6 + hash(Math.floor(t / 5000), curM.n, 3) * 900));
+    } else { $('phaseCard').innerHTML = phaseCard(ph, t); $('phaseCard').dataset.ph = ph; }
+  }
+  // inventory
+  const lost = cart.filter(i => false);
+  if (cart.length && Date.now() > cartLockEnd) { clearCart(); closeModal($('checkout')); toast('锁座超时，座位已释放'); }
+  if (recompute() || force) { paint(); renderChips(); if (sel >= 0) select(sel); }
+  updateCart();
+  const filled = fillWaits();
+  if (filled) { recompute(); paint(); renderChips(); toast(`候补成功：已为你出票 ${filled.reduce((a, o) => a + o.seats.length, 0)} 张，可在「订单」查看`); }
+  // status bar
+  const rem = remaining(), pb = $('phaseBar');
+  pb.className = ph === 'sale' && rem ? '' : ph === 'pre' || ph === 'count' ? 'wait' : 'stop';
+  $('pbText').innerHTML = !curM ? '赛季已结束' : ph === 'pre' ? `未开售 · ${dstr(curM.open)} 开售` : ph === 'count' ? `即将开售 · <span class="num">${cdText(curM.open - t).slice(3)}</span>` : ph === 'live' ? '比赛进行中 · 已停售' :
+    rem ? `售票中 · 剩余 <span class="num">${fmt(rem)}</span> 张 · 距开赛 ${cdText(curM.ko - t).replace(/:\d\d$/, '')}` : `已售罄${waitOpen() ? ' · 可候补' : ' · 候补出票中'}`;
+  const soldOut = ph === 'sale' && rem === 0;
+  $('soldBar').classList.toggle('on', soldOut);
+  if (soldOut) { $('sbText').textContent = waitOpen() ? `按票价候补，${dstr(curM.ko - 3 * DAY)} 统一出票` : '候补已截止，候补订单已全部出票'; $('sbGo').hidden = !waitOpen(); }
+  if (lastRem > 0 && rem === 0 && ph === 'sale') toast('本场门票已全部售罄，可进入候补');
+  lastRem = rem;
+  if ($('tm').classList.contains('on')) $('tmNow').textContent = fullStr(t);
+  tickN++;
+}
+tick(true);
+setInterval(() => tick(false), 1000);
+renderOrdersCount();
+
+paint();
+(function loop(ts) {
+  requestAnimationFrame(loop);
+  if (fly) {
+    const kk = Math.min(1, (ts - fly.s) / fly.dur), e = kk < .5 ? 4 * kk ** 3 : 1 - ((-2 * kk + 2) ** 3) / 2;
+    camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e);
+    if (kk >= 1) { const a = fly.after; fly = null; if (a) a(); }
+    need = true;
+  }
+  if (controls.update() || need) { renderer.render(scene, camera); need = false; }
+})(performance.now());
+$('loader').remove();
+}
+</script>
+<script>
+// ---- app shell: offline cache + install ----
+if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+let deferredPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; const b = document.getElementById('bInstall'); if (b) b.hidden = false; });
+document.getElementById('bInstall').addEventListener('click', async () => {
+  if (!deferredPrompt) return; deferredPrompt.prompt(); try { await deferredPrompt.userChoice; } catch (e) {} deferredPrompt = null; document.getElementById('bInstall').hidden = true;
+});
+addEventListener('appinstalled', () => { const b = document.getElementById('bInstall'); if (b) b.hidden = true; });
+(() => {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  let seen = false; try { seen = localStorage.getItem('xh-ios-tip') === '1'; } catch (e) {}
+  if (ios && !standalone && !seen) setTimeout(() => { const l = document.getElementById('loader'); if (l) l.innerHTML = '<div>3D 引擎加载失败，请检查网络后刷新页面。</div>'; }, 20000);
+addEventListener('error', () => { const l = document.getElementById('loader'); if (l) l.innerHTML = '<div>页面出错了，请刷新重试。</div>'; });
+</script>
+</body>
+</html>
